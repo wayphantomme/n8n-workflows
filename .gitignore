@@ -1,0 +1,24 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Secrets and local env — never commit these
+.env
+.env.*
+!.env.example
+credentials.json
+*.pem
+*.key
+*.p12
+id_rsa
+id_ed25519
+
+# n8n local exports that still have live credentials or IDs
+*-live.json
+*-with-credentials.json
+
+# Dependencies
+node_modules/
