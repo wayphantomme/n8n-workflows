@@ -1,0 +1,1894 @@
+{
+  "name": "Publish SEO articles to a Markdown blog with Claude, Unsplash, Google Sheets and GitHub",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Publish SEO articles to a Markdown blog with Claude, Unsplash, Google Sheets and GitHub\n\n### How it works\nFor agencies, shops and niche sites that want a steady blog. On a schedule, the workflow takes the next topic from a Google Sheets queue (or lets Claude choose one in the rotating category), skips topics that were already published and stops once the daily cap is reached.\nClaude writes a structured article: title, meta description, Markdown body, key takeaways and FAQ. A code check holds the post back if it misses the length or section rules, leaves placeholders, repeats an existing title, or cites statistics or sources not in your facts column.\nPassing posts get a unique slug, an Unsplash cover with the photographer credit Unsplash requires, and are committed to your GitHub repo as a Markdown file, so Next.js, Astro or Hugo sites rebuild on their own. Optional Slack approval. Every outcome is logged and posted to Slack.\n\n### Setup\n1. Create a Google Sheet with tabs Topics (topic_id, category, topic, keywords, facts, status, slug, url, updated_at) and Post log (updated_at, run_id, topic_id, category, title, slug, status, quality_flags, word_count, image_id, url, commit_sha, note).\n2. Connect Anthropic, Google Sheets, GitHub and Slack. Add a Header Auth credential for Unsplash: name Authorization, value Client-ID plus your Access Key.\n3. Fill in Set content engine config, add a few queued topics, then activate.\n\n### Customization\nSwap the Anthropic Chat Model for the Google Gemini Chat Model; the chain, parser and checks stay the same. Tune categories, word range, blocked phrases, daily cap and approval in the config. Replace the GitHub node to publish to WordPress or another CMS.\n\n### Costs\nThe Anthropic API is pay-as-you-go with no free tier. Unsplash (demo mode), GitHub, Google Sheets and Slack have free plans.",
+        "height": 1160,
+        "width": 620
+      },
+      "id": "272f6d1d-08b5-4e3d-a5e5-27e3bb5fe0b2",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Plan the run\nRead the topic queue and the post log. Stop at the daily cap, skip topics already published, pick the queued topic for this slot's category.",
+        "height": 600,
+        "width": 1220,
+        "color": 7
+      },
+      "id": "dd132e0e-07a1-4b27-bc73-c1ae1c5c54e8",
+      "name": "Sticky Note - Plan",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        600,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Write and check\nClaude returns structured fields. The quality check decides: publish, or hold back with reasons.",
+        "height": 600,
+        "width": 640,
+        "color": 7
+      },
+      "id": "f761b915-ff1a-40f4-9d4c-e01ef25c4f75",
+      "name": "Sticky Note - Write and check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1860,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Slug and cover photo\nUnique slug against the log and the repo. Unsplash photo not used before, with credit and the download ping Unsplash asks for.",
+        "height": 600,
+        "width": 1180,
+        "color": 7
+      },
+      "id": "eb9cd4b7-e31b-4c81-b299-cb88c0e5edce",
+      "name": "Sticky Note - Slug and photo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2540,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Approve (optional) and publish\nCommit the Markdown file to GitHub. Turn on requireApproval to ask in Slack first.",
+        "height": 600,
+        "width": 1060,
+        "color": 7
+      },
+      "id": "c43f050f-668a-4fe5-82ca-070b8c196f9c",
+      "name": "Sticky Note - Publish",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3760,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Log every outcome\nPublished, held back, held by editor, no answer and failed steps all become one Post log row and one Slack message. The topic row is updated too.",
+        "height": 560,
+        "width": 1700,
+        "color": 7
+      },
+      "id": "fe1d3e88-c2b8-4d44-a0ed-c2ffcb887a6a",
+      "name": "Sticky Note - Outcomes",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3760,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 0,6,12,18 * * *"
+            }
+          ]
+        }
+      },
+      "id": "204ddaf6-8b6d-4a9c-a1ed-6c8e359ec592",
+      "name": "Every 6 hours (UTC slots)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f4e007d7-19fa-47f6-b57f-4ec6b3de0d4e",
+              "name": "sheetId",
+              "value": "YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "ccc98b3f-39dc-42b4-a58b-c46decc573b9",
+              "name": "topicsTab",
+              "value": "Topics",
+              "type": "string"
+            },
+            {
+              "id": "caceaac5-acb3-45f0-b41d-53c43d3e07e2",
+              "name": "logTab",
+              "value": "Post log",
+              "type": "string"
+            },
+            {
+              "id": "e551c3e4-94b7-4b00-9f71-ce5ced291bb1",
+              "name": "categories",
+              "value": "AI, Technology, Sustainability, Future of work",
+              "type": "string"
+            },
+            {
+              "id": "fbd43e32-ef10-4d9a-9cb8-9dd3d3d872db",
+              "name": "slotsPerDay",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "dfb91eec-3ad2-49a0-a69e-01e58caff6f2",
+              "name": "maxPostsPerDay",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "ad61ceb7-05ee-4a61-9f28-ddfec8d8a389",
+              "name": "allowOpenTopics",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "3cca565a-2fa0-48be-b74e-0dc2e7b9c51d",
+              "name": "minWords",
+              "value": 900,
+              "type": "number"
+            },
+            {
+              "id": "4ff0d3e9-2e91-4cab-8bb1-c2fb93dae1f3",
+              "name": "maxWords",
+              "value": 1800,
+              "type": "number"
+            },
+            {
+              "id": "dfd09d53-8f4b-4a08-a8dc-308d70aada63",
+              "name": "blockedPhrases",
+              "value": "as an AI, in today's fast-paced world, delve, game-changer, lorem ipsum",
+              "type": "string"
+            },
+            {
+              "id": "562bdfc4-03dc-40ce-bd26-3ab327b52d84",
+              "name": "strictFacts",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "208d581c-29c7-4b12-afed-5cc76eded215",
+              "name": "requireApproval",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "14d66d2c-fde7-4f55-9a93-b38cee8b7fdc",
+              "name": "siteName",
+              "value": "Your Blog",
+              "type": "string"
+            },
+            {
+              "id": "64d6d4fb-96b8-4c5c-9fac-c21ff4e6cc01",
+              "name": "authorName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "a938bb3c-e6ca-4d8b-8fbe-e5d48d2fb711",
+              "name": "audience",
+              "value": "small business owners",
+              "type": "string"
+            },
+            {
+              "id": "15de22df-2ab4-44c3-b9d2-69e26f5f98b5",
+              "name": "githubOwner",
+              "value": "your-github-user",
+              "type": "string"
+            },
+            {
+              "id": "c806d73b-7eb5-4fb7-a76e-4e0efcda5e39",
+              "name": "githubRepo",
+              "value": "your-blog-repo",
+              "type": "string"
+            },
+            {
+              "id": "a6ed531c-268b-4f98-bb8c-899ae309f034",
+              "name": "githubBranch",
+              "value": "main",
+              "type": "string"
+            },
+            {
+              "id": "cf916dbf-04af-48a4-a825-f561cd1bb6e7",
+              "name": "postsPath",
+              "value": "content/posts",
+              "type": "string"
+            },
+            {
+              "id": "aacca618-e73f-441d-b140-fcb19cd96fc2",
+              "name": "postUrlPattern",
+              "value": "https://your-blog.example/blog/{slug}",
+              "type": "string"
+            },
+            {
+              "id": "9f90a9fb-df3b-4d2c-a97c-e6f80f69a87f",
+              "name": "unsplashAppName",
+              "value": "your_unsplash_app_name",
+              "type": "string"
+            },
+            {
+              "id": "e2e2f172-b2a9-4c77-8c95-5c3f918a5e70",
+              "name": "fallbackImageUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "2a780aa5-3eee-407d-b46c-192e74a7e937",
+              "name": "slackChannel",
+              "value": "#content",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "af7fbfa6-3cf2-40aa-90ff-386f74eccb1c",
+      "name": "Set content engine config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.topicsTab }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "ac0f8cc4-b3cc-402c-8d2a-78caad640ce3",
+      "name": "Read topic queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1100,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.logTab }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "c2de90ea-9b9f-48d7-af08-c84eb771a309",
+      "name": "Read post log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1320,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Picks what to write this run. Reads the topic queue and the post log, enforces the daily cap,\n// skips topics that were already published, and rotates categories by date and time slot.\nconst cfg = $('Set content engine config').first().json;\nconst now = new Date();\nconst clean = (s) => String(s == null ? '' : s).trim();\nconst norm = (s) => clean(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst rowsOf = (name) => { try { return $(name).all().map((i) => i.json || {}); } catch (e) { return []; } };\n\nconst categories = clean(cfg.categories).split(',').map(clean).filter(Boolean);\nif (!categories.length) throw new Error('Add at least one category in Set content engine config');\nconst slots = Math.max(1, Number(cfg.slotsPerDay) || 1);\nconst slot = Math.floor(now.getUTCHours() / (24 / slots));\nconst rotationCategory = categories[(now.getUTCDate() * slots + slot) % categories.length];\nconst today = now.toISOString().slice(0, 10);\n\nconst log = rowsOf('Read post log').filter((r) => clean(r.status));\nconst published = log.filter((r) => clean(r.status).toLowerCase() === 'published');\nconst publishedToday = published.filter((r) => clean(r.updated_at).slice(0, 10) === today).length;\nconst maxPerDay = Number(cfg.maxPostsPerDay) || 1;\n\nconst base = { today, slot, rotation_category: rotationCategory, published_today: publishedToday };\nif (publishedToday >= maxPerDay) {\n  return [{ json: { ...base, should_run: false, skip_reason: 'Daily cap reached (' + publishedToday + ' of ' + maxPerDay + ')' } }];\n}\n\nconst doneTopicIds = new Set(published.map((r) => clean(r.topic_id)).filter(Boolean));\nconst doneTitles = new Set(published.map((r) => norm(r.title)).filter(Boolean));\nconst queued = rowsOf('Read topic queue').filter((t) => clean(t.topic_id) && clean(t.topic) && ['', 'queued'].includes(clean(t.status).toLowerCase()));\nconst alreadyDone = queued.filter((t) => doneTopicIds.has(clean(t.topic_id)) || doneTitles.has(norm(t.topic)));\nconst fresh = queued.filter((t) => !alreadyDone.includes(t));\nconst pick = fresh.find((t) => norm(t.category) === norm(rotationCategory)) || fresh[0];\n\nconst recentTitles = published.slice(-30).map((r) => clean(r.title)).filter(Boolean);\nconst knownSlugs = log.map((r) => clean(r.slug)).filter(Boolean);\nconst usedImageIds = log.map((r) => clean(r.image_id)).filter(Boolean);\nconst common = { ...base, recent_titles: recentTitles, known_slugs: knownSlugs, used_image_ids: usedImageIds, duplicate_topic_ids: alreadyDone.map((t) => clean(t.topic_id)) };\n\nif (pick) {\n  const category = categories.find((c) => norm(c) === norm(pick.category)) || rotationCategory;\n  return [{ json: { ...common, should_run: true, from_queue: true, topic_id: clean(pick.topic_id), category, topic: clean(pick.topic), keywords: clean(pick.keywords), facts: clean(pick.facts), run_id: today + '-s' + slot + '-' + clean(pick.topic_id) } }];\n}\nif (String(cfg.allowOpenTopics) === 'true') {\n  const id = 'open-' + today + '-s' + slot;\n  return [{ json: { ...common, should_run: true, from_queue: false, topic_id: id, category: rotationCategory, topic: '', keywords: '', facts: '', run_id: id } }];\n}\nreturn [{ json: { ...common, should_run: false, skip_reason: 'Topic queue is empty and open topics are off' } }];"
+      },
+      "id": "810dd73e-0e6b-4a72-b851-f45e668e54b6",
+      "name": "Plan this run: pick topic and check daily cap",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1d209c7a-340d-4deb-87d1-4ac5cef5b680",
+              "leftValue": "={{ $json.should_run }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "9be10cfe-2bf0-4d5c-b69e-c527bf07fd9a",
+      "name": "Anything to write?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1760,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "43b82cb2-8dec-4fd0-a4ca-182f29f09d89",
+      "name": "Stop: cap reached or queue empty",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write for {{ $('Set content engine config').first().json.siteName }}, a blog for {{ $('Set content engine config').first().json.audience }}.\n\nWrite one original, practical SEO article.\nCategory: {{ $json.category }}\nTopic: {{ $json.topic || 'Choose a specific, useful topic in this category that is not covered by the titles below.' }}\nKeywords to use naturally: {{ $json.keywords || 'choose 2-3 fitting keywords' }}\nFacts you may use (the ONLY statistics, numbers, studies or named sources allowed): {{ $json.facts || 'none provided' }}\nAlready published, do not repeat or closely rephrase: {{ ($json.recent_titles || []).join(' | ') || 'none yet' }}\n\nRules:\n- Length {{ $('Set content engine config').first().json.minWords }}-{{ $('Set content engine config').first().json.maxWords }} words in markdown_body.\n- markdown_body: no H1 (the title is added separately); at least 3 sections with ## headings, ### where useful; short paragraphs, lists where they help.\n- Never invent statistics, percentages, money figures, studies, surveys, quotes or named sources. If a point would need one that is not in the facts, write it qualitatively and add the claim to claims_needing_source.\n- title under 70 characters; meta_description 120-155 characters; slug lowercase words joined by hyphens.\n- faq: 3-5 questions readers actually ask, each answered in 2-3 sentences.\n- image_query: 2-4 plain words for a stock photo; image_alt describes that photo for screen readers.\n- Category must be exactly: {{ $json.category }}",
+        "hasOutputParser": true
+      },
+      "id": "51a76d49-5de6-4cfc-9aed-200ff09fbee8",
+      "name": "Write SEO article with Claude",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1980,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {
+          "maxTokensToSample": 6000,
+          "temperature": 0.5
+        }
+      },
+      "id": "fb71aa77-cc33-4b38-b9c3-98c16a354fcf",
+      "name": "Claude model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        1920,
+        420
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"title\": \"How small teams can plan a content calendar\",\n  \"slug\": \"plan-content-calendar-small-teams\",\n  \"meta_description\": \"A practical way for small teams to plan a content calendar they can keep, with roles, cadence and simple review steps.\",\n  \"category\": \"Technology\",\n  \"markdown_body\": \"Intro paragraph...\\n\\n## Why plans fail\\n...\\n\\n## A simple weekly rhythm\\n...\\n\\n## Tools that help\\n...\",\n  \"key_takeaways\": [\n    \"Start small\",\n    \"Review weekly\",\n    \"Reuse what works\"\n  ],\n  \"faq\": [\n    {\n      \"question\": \"How far ahead should we plan?\",\n      \"answer\": \"...\"\n    }\n  ],\n  \"image_query\": \"team planning whiteboard\",\n  \"image_alt\": \"Team planning tasks on a whiteboard\",\n  \"claims_needing_source\": []\n}"
+      },
+      "id": "a338ef0e-4b28-4c0d-9f0a-73f2fab00bc4",
+      "name": "Parse article fields",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2100,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic quality gate. Nothing is published unless every check passes; otherwise the post is held for review.\n// The facts check is a heuristic: it flags statistics and cited sources that are not in the topic's \"facts\" column.\nconst cfg = $('Set content engine config').first().json;\nconst plan = $('Plan this run: pick topic and check daily cap').first().json;\nconst out = $input.first().json.output || {};\nconst clean = (s) => String(s == null ? '' : s).replace(/\\r/g, '').trim();\nconst norm = (s) => clean(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9\\s]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst flags = [];\n\nconst title = clean(out.title).replace(/^#+\\s*/, '');\nlet body = clean(out.markdown_body);\n// The title comes from frontmatter, so a leading H1 in the body is removed rather than flagged.\nbody = body.replace(/^#\\s+[^\\n]*\\n+/, '');\nconst meta = clean(out.meta_description);\nconst faq = (Array.isArray(out.faq) ? out.faq : []).map((f) => ({ q: clean(f && f.question), a: clean(f && f.answer) })).filter((f) => f.q && f.a);\nconst takeaways = (Array.isArray(out.key_takeaways) ? out.key_takeaways : []).map(clean).filter(Boolean);\nconst needsSource = (Array.isArray(out.claims_needing_source) ? out.claims_needing_source : []).map(clean).filter(Boolean);\nconst categories = clean(cfg.categories).split(',').map(clean).filter(Boolean);\nconst category = categories.find((c) => norm(c) === norm(out.category)) || plan.category;\n\nif (!title) flags.push('no title');\nif (title.length > 70) flags.push('title is ' + title.length + ' characters (keep it under 70)');\nif (!meta) flags.push('no meta description');\nelse if (meta.length > 160) flags.push('meta description is ' + meta.length + ' characters (max 160)');\nelse if (meta.length < 50) flags.push('meta description is too short (' + meta.length + ' characters)');\n\nconst plain = body.replace(/```[\\s\\S]*?```/g, ' ').replace(/[#*_>`\\[\\]()|-]/g, ' ');\nconst words = plain.split(/\\s+/).filter((w) => /[a-z0-9]/i.test(w)).length;\nconst minW = Number(cfg.minWords) || 0, maxW = Number(cfg.maxWords) || Infinity;\nif (words < minW) flags.push('article is ' + words + ' words (minimum ' + minW + ')');\nif (words > maxW) flags.push('article is ' + words + ' words (maximum ' + maxW + ')');\nconst h2 = (body.match(/^##\\s+\\S/gm) || []).length;\nif (h2 < 3) flags.push('only ' + h2 + ' H2 sections (need at least 3)');\nif (/^#\\s+\\S/m.test(body)) flags.push('extra H1 heading inside the article');\nif (faq.length < 3) flags.push('FAQ has ' + faq.length + ' complete questions (need at least 3)');\n\nconst all = [title, meta, body, ...faq.map((f) => f.q + ' ' + f.a)].join('\\n');\nif (/\\[(insert|todo|add|source|link)[^\\]]*\\]|lorem ipsum|\\bTODO\\b|as an ai\\b|i cannot\\b/i.test(all)) flags.push('placeholder or assistant text left in the article');\nconst blocked = clean(cfg.blockedPhrases).split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);\nconst hits = blocked.filter((w) => all.toLowerCase().includes(w));\nif (hits.length) flags.push('uses blocked phrase: ' + hits.join(', '));\n\n// Facts guard: statistics and cited studies must come from the facts you supplied.\nconst facts = clean(plan.facts);\nconst numKey = (n) => n.replace(/[,\\s]/g, '');\nconst factNumbers = new Set((facts.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(numKey));\nconst sentences = all.split(/(?<=[.!?])\\s+|\\n+/);\nconst statRe = /\\d[\\d,]*(?:\\.\\d+)?\\s?(?:%|percent\\b|million\\b|billion\\b|trillion\\b|x\\b)|[$€£]\\s?\\d|\\d\\s?(?:usd|eur|idr)\\b/i;\nconst citeRe = /according to|a (?:recent |new )?(?:study|survey|report|poll)\\b|research (?:shows|found|suggests)|studies show|data from/i;\nconst unsupported = [];\nfor (const s of sentences) {\n  const isStat = statRe.test(s), isCite = citeRe.test(s);\n  if (!isStat && !isCite) continue;\n  const nums = (s.match(/\\d[\\d,]*(?:\\.\\d+)?/g) || []).map(numKey).filter((n) => !/^(19|20)\\d\\d$/.test(n));\n  const covered = nums.length ? nums.every((n) => factNumbers.has(n)) : (isCite ? false : true);\n  if (!covered) unsupported.push(s.trim().slice(0, 140));\n}\nconst strict = String(cfg.strictFacts) !== 'false';\nif (strict && unsupported.length) flags.push('statistic or source not in your facts: \"' + unsupported.slice(0, 2).join('\" | \"') + '\"');\nif (strict && needsSource.length) flags.push('the model marked claims that need a source: ' + needsSource.slice(0, 2).join(' | '));\n\n// Near-duplicate title check against recently published titles.\nconst STOP = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'on', 'with', 'how', 'why', 'what', 'is', 'are', 'your', 'you', 'guide', 'from', 'by', 'its', 'it']);\nconst toks = (t) => new Set(norm(t).split(' ').filter((w) => w && !STOP.has(w)));\nconst mine = toks(title);\nfor (const prev of plan.recent_titles || []) {\n  const other = toks(prev);\n  const inter = [...mine].filter((w) => other.has(w)).length;\n  const union = new Set([...mine, ...other]).size || 1;\n  if (inter / union >= 0.6) { flags.push('title is very close to an existing post: \"' + prev + '\"'); break; }\n}\n\nreturn [{ json: {\n  title, meta_description: meta, category, markdown_body: body, faq, key_takeaways: takeaways,\n  image_query: clean(out.image_query) || category, image_alt: clean(out.image_alt) || title,\n  slug_hint: clean(out.slug), word_count: words, unsupported_claims: unsupported,\n  qc_passed: flags.length === 0, quality_flags: flags, quality_flags_text: flags.join('; '),\n} }];"
+      },
+      "id": "19fa1ac2-9cca-497c-87fd-16cd16c44e05",
+      "name": "Check article quality",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4cd4fcbd-c7a4-47d4-81f7-dfd80c53f56b",
+              "leftValue": "={{ $json.qc_passed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ced5ddbd-3fae-4ac0-9df1-c20a06e0d7ad",
+      "name": "Article passes checks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2420,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "list",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.githubOwner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.githubRepo }}",
+          "mode": "name"
+        },
+        "filePath": "={{ $('Set content engine config').first().json.postsPath }}"
+      },
+      "id": "58cb6daf-072c-458f-b245-bf7ed2aaef6c",
+      "name": "List posts already in the repo",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        2640,
+        200
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "",
+          "name": "GitHub account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Makes a URL slug and keeps it unique against the post log and the files already in the repo.\n// If the repo listing failed (for example the folder does not exist yet), the log alone is used;\n// GitHub then refuses to overwrite an existing file and the run is logged as an error.\nconst cfg = $('Set content engine config').first().json;\nconst plan = $('Plan this run: pick topic and check daily cap').first().json;\nconst art = $('Check article quality').first().json;\nconst slugify = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')\n  .replace(/[^\\w\\s-]/g, '').replace(/[\\s_-]+/g, '-').replace(/^-+|-+$/g, '');\nlet base = slugify(art.slug_hint) || slugify(art.title) || 'post';\nif (base.length > 70) base = base.slice(0, 70).replace(/-[^-]*$/, '') || base.slice(0, 70);\n\nconst listing = $input.all().map((i) => i.json || {});\nconst repoNames = listing.filter((f) => f.type === 'file' && typeof f.name === 'string').map((f) => f.name.replace(/\\.(md|mdx)$/i, ''));\nconst taken = new Set([...(plan.known_slugs || []), ...repoNames].map((s) => String(s).toLowerCase()));\nlet slug = base, n = 2;\nwhile (taken.has(slug)) { slug = base + '-' + n; n += 1; }\n\nconst dir = String(cfg.postsPath || 'content/posts').replace(/^\\/+|\\/+$/g, '');\nconst listingFailed = listing.some((f) => f.error) || (!repoNames.length && listing.length > 0 && !listing.some((f) => f.name));\nreturn [{ json: { slug, file_path: dir + '/' + slug + '.md', slug_changed: slug !== base, repo_check: listingFailed ? 'listing unavailable, used post log only' : 'ok', post_url: String(cfg.postUrlPattern || '').replace('{slug}', slug) } }];"
+      },
+      "id": "6fe970a2-9ee0-4d4c-85d3-c6a3afcec8b2",
+      "name": "Pick a unique slug",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.unsplash.com/search/photos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $('Check article quality').first().json.image_query }}"
+            },
+            {
+              "name": "per_page",
+              "value": "10"
+            },
+            {
+              "name": "orientation",
+              "value": "landscape"
+            },
+            {
+              "name": "content_filter",
+              "value": "high"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept-Version",
+              "value": "v1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "caf51b04-ce2e-4c29-b62b-095d850ae628",
+      "name": "Search Unsplash for a cover photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3080,
+        200
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Unsplash Access Key"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Picks the first Unsplash result not used before and builds the credit line Unsplash requires\n// (photographer + Unsplash, both linked with UTM parameters). No result -> optional fallback image, no credit.\nconst cfg = $('Set content engine config').first().json;\nconst plan = $('Plan this run: pick topic and check daily cap').first().json;\nconst res = $input.first().json || {};\nconst results = Array.isArray(res.results) ? res.results : [];\nconst used = new Set((plan.used_image_ids || []).map(String));\nconst photo = results.find((p) => p && p.id && !used.has(String(p.id)) && p.urls && p.urls.regular) || null;\nconst app = encodeURIComponent(String(cfg.unsplashAppName || 'n8n_content_engine'));\nconst utm = '?utm_source=' + app + '&utm_medium=referral';\nif (!photo) {\n  return [{ json: { has_photo: false, image_url: String(cfg.fallbackImageUrl || ''), image_id: '', image_credit: '', download_location: '', photo_note: res.error ? 'Unsplash request failed' : 'no unused Unsplash result' } }];\n}\nconst user = photo.user || {};\nconst name = String(user.name || user.username || 'Unsplash photographer').replace(/[\\[\\]]/g, '');\nconst profile = 'https://unsplash.com/@' + encodeURIComponent(user.username || '') + utm;\nreturn [{ json: {\n  has_photo: true, image_url: photo.urls.regular, image_id: String(photo.id),\n  image_credit: 'Photo by [' + name + '](' + profile + ') on [Unsplash](https://unsplash.com/' + utm + ')',\n  download_location: (photo.links && photo.links.download_location) || '', photo_note: '',\n} }];"
+      },
+      "id": "79c185bd-75ae-43ee-87aa-fa0ecb807f9c",
+      "name": "Choose photo and build credit",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "52c06f53-9c1e-4a1c-951b-fd9dddc1bc7f",
+              "leftValue": "={{ $json.has_photo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a6e36f8e-ea4c-40dd-ab16-e7a23a40dc32",
+      "name": "Photo found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3520,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.download_location }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept-Version",
+              "value": "v1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "81fda471-b93d-4f32-afeb-2ef0fefaffd5",
+      "name": "Tell Unsplash the photo is used",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3520,
+        400
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Unsplash Access Key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds the Markdown file: YAML frontmatter (works with Next.js, Astro, Hugo and most static blogs), body, FAQ and photo credit.\nconst cfg = $('Set content engine config').first().json;\nconst plan = $('Plan this run: pick topic and check daily cap').first().json;\nconst art = $('Check article quality').first().json;\nconst s = $('Pick a unique slug').first().json;\nconst p = $('Choose photo and build credit').first().json;\nconst q = (v) => JSON.stringify(String(v == null ? '' : v));\nconst fm = ['---',\n  'title: ' + q(art.title), 'description: ' + q(art.meta_description), 'slug: ' + q(s.slug),\n  'date: ' + q(new Date().toISOString()), 'category: ' + q(art.category), 'author: ' + q(cfg.authorName),\n  'image: ' + q(p.image_url), 'imageAlt: ' + q(art.image_alt), 'imageCredit: ' + q(p.image_credit),\n  'tags: [' + [art.category].concat(String(plan.keywords || '').split(',').map((k) => k.trim()).filter(Boolean)).slice(0, 6).map(q).join(', ') + ']',\n  'draft: false', '---', ''];\nconst parts = [fm.join('\\n'), art.markdown_body.trim(), ''];\nif (art.key_takeaways.length) parts.push('## Key takeaways', '', ...art.key_takeaways.map((t) => '- ' + t), '');\nparts.push('## Frequently asked questions', '');\nfor (const f of art.faq) parts.push('### ' + f.q, '', f.a, '');\nif (p.image_credit) parts.push('---', '', '_Cover: ' + p.image_credit + '_', '');\nreturn [{ json: { file_path: s.file_path, file_content: parts.join('\\n'), commit_message: 'Add post: ' + art.title, slug: s.slug, title: art.title, post_url: s.post_url } }];"
+      },
+      "id": "104a6cbd-512c-46bf-83b4-68e4cb309f2f",
+      "name": "Build Markdown file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3820,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1fc7add5-9bd5-41f6-ace8-3ac63d0e1c22",
+              "leftValue": "={{ $('Set content engine config').first().json.requireApproval }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "f6fb9f29-ffd5-42f5-99e7-cd8b7cf5c34e",
+      "name": "Approval required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "message": "=:memo: *New post ready:* {{ $json.title }}\n{{ $('Check article quality').first().json.word_count }} words, category {{ $('Check article quality').first().json.category }}\n*Meta:* {{ $('Check article quality').first().json.meta_description }}\n```{{ $json.file_content.slice(0, 2500) }}```\n_Publish commits it to GitHub. Hold keeps it out and logs your reason._",
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeUnit": "hours",
+              "resumeAmount": 24
+            }
+          },
+          "appendAttribution": false,
+          "responseFormTitle": "Post review",
+          "messageButtonLabel": "Review post"
+        },
+        "resource": "message",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "operation": "sendAndWait",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "dropdown",
+              "fieldLabel": "Decision",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Publish"
+                  },
+                  {
+                    "option": "Hold"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldType": "textarea",
+              "fieldLabel": "Reason",
+              "placeholder": "Optional. Saved in the post log."
+            }
+          ]
+        },
+        "responseType": "customForm",
+        "authentication": "oAuth2"
+      },
+      "id": "94afa7e6-7b1e-445f-9be8-88c55fa8df5c",
+      "name": "Ask editor in Slack: publish or hold",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        4040,
+        0
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Publish",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "b9d1dde7-bb23-4e3c-baf4-3e9d5a20a8b7",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Publish"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "Hold",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "d3cd9ac0-caa7-4f58-b50b-f154f193fc99",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Hold"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No answer"
+        }
+      },
+      "id": "bdd461a8-1d1d-4b55-b99e-56d10f673c74",
+      "name": "Route by editor decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "create",
+        "owner": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.githubOwner }}",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.githubRepo }}",
+          "mode": "name"
+        },
+        "filePath": "={{ $('Build Markdown file').first().json.file_path }}",
+        "fileContent": "={{ $('Build Markdown file').first().json.file_content }}",
+        "commitMessage": "={{ $('Build Markdown file').first().json.commit_message }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "={{ $('Set content engine config').first().json.githubBranch }}"
+          }
+        }
+      },
+      "id": "956f8e01-fd73-4c4d-a1a1-f2ed294c6d03",
+      "name": "Commit Markdown post to GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        4500,
+        200
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f0a17b77-8f4f-45cc-a1ef-dc31bf41b5f6",
+              "name": "log_status",
+              "value": "published",
+              "type": "string"
+            },
+            {
+              "id": "d9f485b6-6ad4-4af2-bdb7-e50ddfe0d7ae",
+              "name": "log_commit",
+              "value": "={{ $json.commit?.sha || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "7cb5ad27-f71f-43df-b9e1-8e157e029cb3",
+              "name": "log_note",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "cba4a71f-ffbc-469b-876f-47e9ad21f9de",
+      "name": "Log: published",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4720,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e8b0be2c-108b-43ae-ba50-5f078aaa08bd",
+              "name": "log_status",
+              "value": "needs_review",
+              "type": "string"
+            },
+            {
+              "id": "7c3ad10a-8ece-494c-8afc-944e32c6f766",
+              "name": "log_note",
+              "value": "={{ $json.quality_flags_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "ee42b43a-c71d-485f-ac1b-dfe094f694cb",
+      "name": "Log: needs review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3820,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "af1f6fd3-ca5c-4cee-bfb4-4dba1c676ce3",
+              "name": "log_status",
+              "value": "held_by_editor",
+              "type": "string"
+            },
+            {
+              "id": "ffcfa530-a1e0-4fe4-a7a1-1fd01dabe796",
+              "name": "log_note",
+              "value": "={{ $('Ask editor in Slack: publish or hold').first().json.data?.Reason || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "51dc563e-d5b3-4d92-a7d6-ae77a447c96d",
+      "name": "Log: held by editor",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4500,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "faccc078-c1bc-4eca-a57f-7ab0a4d49f82",
+              "name": "log_status",
+              "value": "no_answer",
+              "type": "string"
+            },
+            {
+              "id": "6aef8ef5-68b0-40d9-a259-b029a470e0a3",
+              "name": "log_note",
+              "value": "No decision within 24 hours. Nothing was committed.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "b8e5d60e-68ee-42b3-b6e5-a33c63c1d779",
+      "name": "Log: no answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4500,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2c8c6abf-3a46-4ef0-81e5-52c9d8f91fef",
+              "name": "log_status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "817eff9e-bd8a-49cb-852a-eac7a7fdb1dc",
+              "name": "log_note",
+              "value": "={{ $prevNode.name + ': ' + (typeof $json.error === 'string' ? $json.error : ($json.error?.message || JSON.stringify($json.error || {}))) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "da0f4a94-8bda-4d6d-a806-d5b4ec3f8c04",
+      "name": "Log: failed step",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3820,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Every path ends here: builds one post-log row and the Slack message for that outcome.\nconst j = $input.first().json;\nconst cfg = $('Set content engine config').first().json;\nconst safe = (name) => { try { return $(name).first().json; } catch (e) { return {}; } };\nconst plan = safe('Plan this run: pick topic and check daily cap');\nconst art = safe('Check article quality');\nconst slug = safe('Pick a unique slug');\nconst photo = safe('Choose photo and build credit');\nconst status = j.log_status || 'error';\nconst note = String(j.log_note || '').slice(0, 500);\nconst esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst title = art.title || plan.topic || '(no title yet)';\nconst head = {\n  published: ':white_check_mark: *Published:* ',\n  needs_review: ':mag: *Held back by quality checks:* ',\n  held_by_editor: ':pause_button: *Held by editor:* ',\n  no_answer: ':hourglass: *Not published, no approval in time:* ',\n  error: ':rotating_light: *Content engine step failed:* ',\n}[status] || ':information_source: ';\nconst lines = [head + esc(title) + (art.category ? ' (' + esc(art.category) + ')' : '')];\nif (status === 'published' && slug.post_url) lines.push('<' + slug.post_url + '|Open the post> (live after your site rebuilds)');\nif (art.word_count) lines.push(art.word_count + ' words' + (photo.has_photo === false ? ', no cover photo found' : ''));\nif (note) lines.push('*Note:* ' + esc(note));\nif (status === 'needs_review') lines.push('_Nothing was committed. Fix the topic facts or the prompt, then set the topic back to queued._');\nif (status === 'error') lines.push('Execution ' + $execution.id + ' in n8n has the details. The topic stays queued and is retried on the next run.');\nreturn [{ json: {\n  updated_at: new Date().toISOString(), run_id: plan.run_id || '', topic_id: plan.topic_id || '', category: art.category || plan.category || '',\n  title: art.title || '', slug: status === 'published' ? (slug.slug || '') : '', status, quality_flags: art.quality_flags_text || '',\n  word_count: art.word_count || '', image_id: status === 'published' ? (photo.image_id || '') : '', url: status === 'published' ? (slug.post_url || '') : '',\n  commit_sha: j.log_commit || '', note,\n  from_queue: plan.from_queue === true, slack_text: lines.join('\\n'),\n} }];"
+      },
+      "id": "90a9b111-de4c-423e-a57c-045a3dc70abe",
+      "name": "Prepare log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4760,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.logTab }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "updated_at": "={{ $json.updated_at }}",
+            "run_id": "={{ $json.run_id }}",
+            "topic_id": "={{ $json.topic_id }}",
+            "category": "={{ $json.category }}",
+            "title": "={{ $json.title }}",
+            "slug": "={{ $json.slug }}",
+            "status": "={{ $json.status }}",
+            "quality_flags": "={{ $json.quality_flags }}",
+            "word_count": "={{ $json.word_count }}",
+            "image_id": "={{ $json.image_id }}",
+            "url": "={{ $json.url }}",
+            "commit_sha": "={{ $json.commit_sha }}",
+            "note": "={{ $json.note }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "run_id",
+              "displayName": "run_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic_id",
+              "displayName": "topic_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slug",
+              "displayName": "slug",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quality_flags",
+              "displayName": "quality_flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "word_count",
+              "displayName": "word_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "image_id",
+              "displayName": "image_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "commit_sha",
+              "displayName": "commit_sha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "bf21d52c-60a0-4d75-be8e-c78be0bdc8a2",
+      "name": "Write to post log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4980,
+        760
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:warning: *The post log could not be written.* Outcome was: {{ $('Prepare log row').first().json.status }} for {{ $('Prepare log row').first().json.title || $('Prepare log row').first().json.topic_id }}. Without the row, the daily cap and duplicate checks cannot see this run.\n{{ JSON.stringify($json.error || 'unknown error').slice(0, 300) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "50f4fc5f-e75e-46ef-a8c4-6a0eabffa548",
+      "name": "Alert Slack: post log write failed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4980,
+        960
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b3d4e7f9-c16c-468c-aacd-b2c3c12d3d73",
+              "leftValue": "={{ $('Prepare log row').first().json.from_queue }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "74a9e4b0-8ff9-43a9-8cd3-d406ed8c72bd",
+              "leftValue": "={{ $('Prepare log row').first().json.status }}",
+              "rightValue": "error",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "676f554d-cb8d-484e-b3b1-da9dc7c65b52",
+      "name": "Update the topic row?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5200,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.topicsTab }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "topic_id": "={{ $('Prepare log row').first().json.topic_id }}",
+            "status": "={{ $('Prepare log row').first().json.status }}",
+            "slug": "={{ $('Prepare log row').first().json.slug }}",
+            "url": "={{ $('Prepare log row').first().json.url }}",
+            "updated_at": "={{ $('Prepare log row').first().json.updated_at }}"
+          },
+          "matchingColumns": [
+            "topic_id"
+          ],
+          "schema": [
+            {
+              "id": "topic_id",
+              "displayName": "topic_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "slug",
+              "displayName": "slug",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "url",
+              "displayName": "url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "cd110a4e-2db0-4d81-8ff4-cdd475d7d208",
+      "name": "Update topic status in queue",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        5200,
+        960
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set content engine config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "={{ $('Prepare log row').first().json.slack_text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "91dd3cd4-5dcd-48c4-bf2e-9eb8a430c7d4",
+      "name": "Post outcome to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        5420,
+        760
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 6 hours (UTC slots)": {
+      "main": [
+        [
+          {
+            "node": "Set content engine config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set content engine config": {
+      "main": [
+        [
+          {
+            "node": "Read topic queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read topic queue": {
+      "main": [
+        [
+          {
+            "node": "Read post log",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read post log": {
+      "main": [
+        [
+          {
+            "node": "Plan this run: pick topic and check daily cap",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan this run: pick topic and check daily cap": {
+      "main": [
+        [
+          {
+            "node": "Anything to write?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to write?": {
+      "main": [
+        [
+          {
+            "node": "Write SEO article with Claude",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: cap reached or queue empty",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write SEO article with Claude",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse article fields": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write SEO article with Claude",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write SEO article with Claude": {
+      "main": [
+        [
+          {
+            "node": "Check article quality",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check article quality": {
+      "main": [
+        [
+          {
+            "node": "Article passes checks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Article passes checks?": {
+      "main": [
+        [
+          {
+            "node": "List posts already in the repo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: needs review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List posts already in the repo": {
+      "main": [
+        [
+          {
+            "node": "Pick a unique slug",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick a unique slug": {
+      "main": [
+        [
+          {
+            "node": "Search Unsplash for a cover photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Unsplash for a cover photo": {
+      "main": [
+        [
+          {
+            "node": "Choose photo and build credit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Choose photo and build credit": {
+      "main": [
+        [
+          {
+            "node": "Photo found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo found?": {
+      "main": [
+        [
+          {
+            "node": "Tell Unsplash the photo is used",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Markdown file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Unsplash the photo is used": {
+      "main": [
+        [
+          {
+            "node": "Build Markdown file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Markdown file": {
+      "main": [
+        [
+          {
+            "node": "Approval required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval required?": {
+      "main": [
+        [
+          {
+            "node": "Ask editor in Slack: publish or hold",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Commit Markdown post to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask editor in Slack: publish or hold": {
+      "main": [
+        [
+          {
+            "node": "Route by editor decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by editor decision": {
+      "main": [
+        [
+          {
+            "node": "Commit Markdown post to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: held by editor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: no answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit Markdown post to GitHub": {
+      "main": [
+        [
+          {
+            "node": "Log: published",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: published": {
+      "main": [
+        [
+          {
+            "node": "Prepare log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: needs review": {
+      "main": [
+        [
+          {
+            "node": "Prepare log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: held by editor": {
+      "main": [
+        [
+          {
+            "node": "Prepare log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: no answer": {
+      "main": [
+        [
+          {
+            "node": "Prepare log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: failed step": {
+      "main": [
+        [
+          {
+            "node": "Prepare log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare log row": {
+      "main": [
+        [
+          {
+            "node": "Write to post log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write to post log": {
+      "main": [
+        [
+          {
+            "node": "Update the topic row?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Slack: post log write failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Slack: post log write failed": {
+      "main": [
+        [
+          {
+            "node": "Update the topic row?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update the topic row?": {
+      "main": [
+        [
+          {
+            "node": "Update topic status in queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post outcome to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update topic status in queue": {
+      "main": [
+        [
+          {
+            "node": "Post outcome to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
