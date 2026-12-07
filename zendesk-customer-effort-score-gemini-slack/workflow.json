@@ -1,0 +1,1176 @@
+{
+  "name": "Score Zendesk customer effort from ticket history with Gemini, Slack and Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Score Zendesk customer effort from ticket history with Gemini\n\n### How it works\n1. **Live:** when a Zendesk ticket that is not solved is created or updated, the workflow loads the ticket, its comments and its audit log.\n2. A Code node counts effort signals: customer follow-ups, reopens, reassignments, group transfers, channel switches and hours open.\n3. Gemini reads the signals and the conversation and returns a topic, an effort score from 1 to 5 and a one-line reason. Simple rules raise the score when the signals are clearly bad.\n4. The score is written back to the ticket as tags and a private note, logged to Google Sheets, and high-effort tickets are posted to the Slack channel for their topic.\n5. A loop guard skips tickets whose customer has not written again since the last score, so the workflow's own note never re-triggers it.\n6. **Backtest:** run the manual trigger to score recently solved tickets into a separate tab, without touching Zendesk or Slack, and compare with your team's judgment.\n\n### Setup\n1. Connect Zendesk API, Google Gemini (PaLM) API, Google Sheets and Slack credentials.\n2. Fill in **Set scoring config**: Zendesk subdomain, high-effort threshold and one Slack channel per topic.\n3. Create a sheet with `Live` and `Backtest` tabs (headers in the note below) and paste its ID into both Sheets nodes.\n4. Run the backtest first, review the scores, then activate.\n\n### Customization\nEdit the topics, the guardrail rules in **Apply guardrails and route**, or the Gemini prompt.",
+        "height": 1000,
+        "width": 560
+      },
+      "id": "4b0fe77f-cf40-434f-9158-432ac5579122",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -900,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Live or backtest entry\nBoth paths hand ticket IDs to the same scoring steps with a `mode` flag.",
+        "height": 860,
+        "width": 640,
+        "color": 7
+      },
+      "id": "6f01556a-afdd-4b5f-8175-82c36fbce403",
+      "name": "Sticky Note - Entry",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Load history and count signals\nTicket, comments and audits come from the Zendesk API, then effort signals are counted.",
+        "height": 520,
+        "width": 900,
+        "color": 7
+      },
+      "id": "fa503f9c-88fe-41da-a62a-bc63ddb993b3",
+      "name": "Sticky Note - History",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        340,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Score with Gemini\nTopic, 1-5 effort score and reason, then rule-based guardrails and Slack routing.",
+        "height": 520,
+        "width": 620,
+        "color": 7
+      },
+      "id": "9a5a2f5a-a1e5-4e85-80f3-3aedcda61742",
+      "name": "Sticky Note - Score",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1260,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Write back, log, alert\nLive mode updates the ticket and alerts Slack. Backtest mode only logs.",
+        "height": 860,
+        "width": 900,
+        "color": 7
+      },
+      "id": "ff45b72f-dba0-4064-8ece-a9781d61b8d3",
+      "name": "Sticky Note - Act",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1900,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "service": "support",
+        "conditions": {
+          "all": [
+            {
+              "field": "status",
+              "operation": "less_than",
+              "value": "solved"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "031dc242-e910-4d6d-a243-1f2589ede4ec",
+      "name": "On Zendesk ticket update",
+      "type": "n8n-nodes-base.zendeskTrigger",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        0
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// The Zendesk trigger sends { \"ticket.id\": \"123\" } by default\nreturn $input.all().map((item) => ({\n  json: { ticket_id: String(item.json['ticket.id'] ?? item.json.ticket?.id ?? item.json.id), mode: 'live' },\n}));"
+      },
+      "id": "147a2543-2521-4d44-a839-b61ff18eb683",
+      "name": "Prepare live ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c14cd1b2-4f56-446a-b1a4-205205764820",
+      "name": "Run backtest",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 50,
+        "options": {
+          "status": "solved",
+          "sortBy": "updated_at",
+          "sortOrder": "desc"
+        }
+      },
+      "id": "84785573-44f3-4f3c-98b4-343e0fc9b6ae",
+      "name": "Get recently solved tickets",
+      "type": "n8n-nodes-base.zendesk",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        340
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item) => ({ json: { ticket_id: String(item.json.id), mode: 'backtest' } }));"
+      },
+      "id": "e7aed2fb-b1cc-42e5-836f-17c306a9f82d",
+      "name": "Prepare backtest tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        200,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2b9b9d64-a569-4539-87ce-7b61e15954d0",
+              "name": "zendeskSubdomain",
+              "value": "your-subdomain",
+              "type": "string"
+            },
+            {
+              "id": "c978b03f-4278-4833-91c6-5cc9f9468f35",
+              "name": "highEffortThreshold",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "416f7978-b524-4f38-b569-688424acbee0",
+              "name": "slackChannels",
+              "value": "{\"billing\":\"#support-billing\",\"hardware\":\"#support-hardware\",\"onboarding\":\"#support-onboarding\",\"other\":\"#support-escalations\"}",
+              "type": "string"
+            },
+            {
+              "id": "dbc9a6db-68ea-4a87-92e1-e53ae6e3517e",
+              "name": "topics",
+              "value": "billing, hardware, onboarding, other",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5ad4bbd8-369a-4b21-9cf7-f160dc6150ed",
+      "name": "Set scoring config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://{{ $('Set scoring config').first().json.zendeskSubdomain }}.zendesk.com/api/v2/tickets/{{ $('Set scoring config').item.json.ticket_id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zendeskApi",
+        "options": {}
+      },
+      "id": "0b036eb3-f10f-4dd4-9bc8-9567c964500a",
+      "name": "Get ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        640,
+        0
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://{{ $('Set scoring config').first().json.zendeskSubdomain }}.zendesk.com/api/v2/tickets/{{ $('Set scoring config').item.json.ticket_id }}/comments.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zendeskApi",
+        "options": {}
+      },
+      "id": "19740b5b-79cf-42df-807f-70d361d3bde0",
+      "name": "Get comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        860,
+        0
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://{{ $('Set scoring config').first().json.zendeskSubdomain }}.zendesk.com/api/v2/tickets/{{ $('Set scoring config').item.json.ticket_id }}/audits.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zendeskApi",
+        "options": {}
+      },
+      "id": "c302eb4b-ead5-4de9-b89b-0e8832be48ea",
+      "name": "Get audits",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        0
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic effort signals from comments + audits (same order as input items)\nconst cfgItems = $('Set scoring config').all();\nconst tickets = $('Get ticket').all();\nconst comments = $('Get comments').all();\nreturn $input.all().map((auditItem, i) => {\n  const base = cfgItems[i].json;\n  const t = tickets[i].json.ticket;\n  const cs = comments[i].json.comments || [];\n  const audits = auditItem.json.audits || [];\n  const events = audits.flatMap((a) => (a.events || []).map((e) => ({ ...e, created_at: a.created_at })));\n  const changes = (field) => events.filter((e) => e.type === 'Change' && e.field_name === field);\n  const requesterComments = cs.filter((c) => c.author_id === t.requester_id).length;\n  const agentReplies = cs.filter((c) => c.public && c.author_id !== t.requester_id).length;\n  const reopens = changes('status').filter((e) => ['solved', 'pending'].includes(e.previous_value) && e.value === 'open').length;\n  const end = base.mode === 'backtest' ? Date.parse(t.updated_at) : Date.now();\n  const signals = {\n    requester_follow_ups: Math.max(0, requesterComments - 1),\n    agent_replies: agentReplies,\n    reopens,\n    reassignments: Math.max(0, changes('assignee_id').length - 1),\n    group_transfers: Math.max(0, changes('group_id').length - 1),\n    channels_used: new Set(cs.map((c) => c.via?.channel).filter(Boolean)).size,\n    hours_open: Math.round((end - Date.parse(t.created_at)) / 36e5),\n  };\n  const transcript = cs.slice(-8).map((c) => `${c.author_id === t.requester_id ? 'CUSTOMER' : 'AGENT'}${c.public ? '' : ' (private)'}: ${String(c.plain_body || c.body || '').slice(0, 600)}`).join('\\n---\\n');\n  const guardTag = `ces_rc${requesterComments}`;\n  return {\n    json: {\n      mode: base.mode, ticket_id: String(t.id), subject: t.subject, priority: t.priority || 'none',\n      tags: t.tags || [], requester_comments: requesterComments, guard_tag: guardTag,\n      already_scored: (t.tags || []).includes(guardTag), signals, transcript,\n    },\n  };\n});"
+      },
+      "id": "0210f8a7-b4ae-4a11-8007-4ef9a7991548",
+      "name": "Count effort signals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6357024b-5f47-47d7-a053-2f08974d7696",
+              "leftValue": "={{ $json.mode === 'backtest' || !$json.already_scored }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "aa990d3c-c094-4189-b6e8-36e5575e365a",
+      "name": "Customer wrote since last score?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You estimate Customer Effort for a support ticket: how hard the customer has had to work to get help.\nScale: 1 = effortless, 5 = very high effort (repeated contacts, transfers, reopened, waiting long).\n\nAllowed topics: {{ $('Set scoring config').first().json.topics }}\nSubject: {{ $json.subject }}\nPriority: {{ $json.priority }}\nSignals: {{ JSON.stringify($json.signals) }}\n\nLast messages:\n{{ $json.transcript }}\n\nReturn topic (one of the allowed topics), effort_score (integer 1-5), reason (max 25 words, cite the signals) and summary (max 30 words, what the customer needs).",
+        "hasOutputParser": true
+      },
+      "id": "0957fab4-60d1-4d39-9ab6-754f8a82567c",
+      "name": "Score effort with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "0271d12f-c0d9-429e-821f-1744fb3dba8a",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1660,
+        220
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"topic\": \"billing\",\n  \"effort_score\": 4,\n  \"reason\": \"Customer wrote 3 times and was reassigned twice; still waiting after 30 hours.\",\n  \"summary\": \"Double charge on November invoice needs refund confirmation.\"\n}"
+      },
+      "id": "bb8a7b20-42b1-45c9-92d7-2094e7bf14e6",
+      "name": "Parse effort score",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1860,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Rules can only RAISE the model score, never lower it\nconst cfg = $('Set scoring config').first().json;\nconst channels = JSON.parse(cfg.slackChannels);\nreturn $input.all().map((item, i) => {\n  const t = $('Count effort signals').itemMatching(i).json;\n  const s = t.signals;\n  const ai = item.json.output || {};\n  let score = Math.min(5, Math.max(1, parseInt(ai.effort_score, 10) || 1));\n  const rules = [];\n  if (s.requester_follow_ups >= 2) { score = Math.max(score, 4); rules.push('2+ customer follow-ups'); }\n  if (s.reopens >= 1) { score = Math.max(score, 4); rules.push('reopened'); }\n  if (s.reassignments + s.group_transfers >= 2) { score = Math.max(score, 4); rules.push('2+ transfers'); }\n  if (s.requester_follow_ups >= 3 && s.hours_open >= 48) { score = 5; rules.push('3+ follow-ups over 48h'); }\n  const topic = channels[ai.topic] ? ai.topic : 'other';\n  return {\n    json: {\n      ...t, topic, model_score: ai.effort_score, effort_score: score, rules_applied: rules.join(', ') || 'none',\n      reason: ai.reason || '', summary: ai.summary || '', slack_channel: channels[topic],\n      high_effort: score >= Number(cfg.highEffortThreshold),\n      remove_tags: t.tags.filter((x) => x.startsWith('ces_')),\n      add_tags: [t.guard_tag, `ces_score_${score}`, `ces_topic_${topic}`].concat(score >= Number(cfg.highEffortThreshold) ? ['ces_high'] : []),\n    },\n  };\n});"
+      },
+      "id": "e4146094-c3bd-4340-80f6-20eb6dd45efe",
+      "name": "Apply guardrails and route",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "50a78ae6-afe8-42c1-9459-76521b084de3",
+              "leftValue": "={{ $json.mode }}",
+              "rightValue": "live",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2a06dedc-b6c7-44df-bb10-e951e3af9977",
+      "name": "Live mode?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "=https://{{ $('Set scoring config').first().json.zendeskSubdomain }}.zendesk.com/api/v2/tickets/{{ $json.ticket_id }}.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "zendeskApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ ticket: { additional_tags: $json.add_tags, remove_tags: $json.remove_tags, comment: { public: false, body: `Customer effort score: ${$json.effort_score}/5 (${$json.topic})\\nReason: ${$json.reason}\\nRules: ${$json.rules_applied}\\nSignals: ${JSON.stringify($json.signals)}` } } }) }}",
+        "options": {}
+      },
+      "id": "25450177-1c28-48a0-8f62-bd1bf12054a9",
+      "name": "Write score to Zendesk ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2580,
+        -100
+      ],
+      "credentials": {
+        "zendeskApi": {
+          "id": "",
+          "name": "Zendesk account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Live",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $('Apply guardrails and route').item.json.ticket_id }}",
+            "scored_at": "={{ $now.toISO() }}",
+            "topic": "={{ $('Apply guardrails and route').item.json.topic }}",
+            "model_score": "={{ $('Apply guardrails and route').item.json.model_score }}",
+            "effort_score": "={{ $('Apply guardrails and route').item.json.effort_score }}",
+            "rules_applied": "={{ $('Apply guardrails and route').item.json.rules_applied }}",
+            "reason": "={{ $('Apply guardrails and route').item.json.reason }}",
+            "signals": "={{ JSON.stringify($('Apply guardrails and route').item.json.signals) }}",
+            "human_score": "",
+            "human_topic": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "scored_at",
+              "displayName": "scored_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "model_score",
+              "displayName": "model_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "effort_score",
+              "displayName": "effort_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rules_applied",
+              "displayName": "rules_applied",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "signals",
+              "displayName": "signals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "human_score",
+              "displayName": "human_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "human_topic",
+              "displayName": "human_topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "05e31f79-d983-4b14-9b35-e1b146ae4630",
+      "name": "Log live score",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2800,
+        -100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "2be2d74a-0398-41aa-8bc8-38f73edba9f6",
+              "leftValue": "={{ $('Apply guardrails and route').item.json.high_effort }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a8ba5a24-a867-42bd-b020-898ecfec7368",
+      "name": "High effort?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3020,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Apply guardrails and route').item.json.slack_channel }}",
+          "mode": "name"
+        },
+        "text": "=:warning: *High-effort ticket #{{ $('Apply guardrails and route').item.json.ticket_id }}* ({{ $('Apply guardrails and route').item.json.topic }}) - effort {{ $('Apply guardrails and route').item.json.effort_score }}/5\n{{ $('Apply guardrails and route').item.json.subject }}\nNeeds: {{ $('Apply guardrails and route').item.json.summary }}\nWhy: {{ $('Apply guardrails and route').item.json.reason }}\nhttps://{{ $('Set scoring config').first().json.zendeskSubdomain }}.zendesk.com/agent/tickets/{{ $('Apply guardrails and route').item.json.ticket_id }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "2e11e88d-3543-4d51-b437-ba5e88879c6f",
+      "name": "Alert topic channel in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3240,
+        -200
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Backtest",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticket_id }}",
+            "scored_at": "={{ $now.toISO() }}",
+            "topic": "={{ $json.topic }}",
+            "model_score": "={{ $json.model_score }}",
+            "effort_score": "={{ $json.effort_score }}",
+            "rules_applied": "={{ $json.rules_applied }}",
+            "reason": "={{ $json.reason }}",
+            "signals": "={{ JSON.stringify($json.signals) }}",
+            "human_score": "",
+            "human_topic": ""
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "scored_at",
+              "displayName": "scored_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "model_score",
+              "displayName": "model_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "effort_score",
+              "displayName": "effort_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "rules_applied",
+              "displayName": "rules_applied",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "signals",
+              "displayName": "signals",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "human_score",
+              "displayName": "human_score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "human_topic",
+              "displayName": "human_topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "200c8b27-2218-4c66-b3ef-edbee76bdd1d",
+      "name": "Log backtest score",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2580,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### Sheet headers (both tabs)\n`ticket_id, scored_at, topic, model_score, effort_score, rules_applied, reason, signals, human_score, human_topic`\nSupport leads fill `human_score` and `human_topic` to correct or compare.",
+        "height": 240,
+        "width": 420,
+        "color": 7
+      },
+      "id": "22136a02-230e-4ed2-b396-603e82b73fb0",
+      "name": "Sticky Note - Sheet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        420,
+        220
+      ]
+    }
+  ],
+  "pinData": {
+    "On Zendesk ticket update": [
+      {
+        "json": {
+          "ticket.id": "1001"
+        }
+      }
+    ],
+    "Get ticket": [
+      {
+        "json": {
+          "ticket": {
+            "id": 1001,
+            "subject": "Charged twice for November",
+            "priority": "normal",
+            "requester_id": 501,
+            "created_at": "2026-01-05T08:00:00Z",
+            "updated_at": "2026-01-06T14:00:00Z",
+            "tags": [
+              "billing",
+              "ces_rc1"
+            ]
+          }
+        }
+      }
+    ],
+    "Get comments": [
+      {
+        "json": {
+          "comments": [
+            {
+              "author_id": 501,
+              "public": true,
+              "plain_body": "I was charged twice for November.",
+              "via": {
+                "channel": "email"
+              }
+            },
+            {
+              "author_id": 900,
+              "public": true,
+              "plain_body": "Sorry about that, checking with billing.",
+              "via": {
+                "channel": "web"
+              }
+            },
+            {
+              "author_id": 501,
+              "public": true,
+              "plain_body": "Any update? Still see two charges.",
+              "via": {
+                "channel": "chat"
+              }
+            },
+            {
+              "author_id": 501,
+              "public": true,
+              "plain_body": "Third time asking, please call me.",
+              "via": {
+                "channel": "voice"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "Get audits": [
+      {
+        "json": {
+          "audits": [
+            {
+              "created_at": "2026-01-05T08:00:00Z",
+              "events": [
+                {
+                  "type": "Change",
+                  "field_name": "assignee_id",
+                  "previous_value": null,
+                  "value": "900"
+                },
+                {
+                  "type": "Change",
+                  "field_name": "group_id",
+                  "previous_value": null,
+                  "value": "10"
+                }
+              ]
+            },
+            {
+              "created_at": "2026-01-05T12:00:00Z",
+              "events": [
+                {
+                  "type": "Change",
+                  "field_name": "assignee_id",
+                  "previous_value": "900",
+                  "value": "901"
+                },
+                {
+                  "type": "Change",
+                  "field_name": "group_id",
+                  "previous_value": "10",
+                  "value": "11"
+                }
+              ]
+            },
+            {
+              "created_at": "2026-01-06T09:00:00Z",
+              "events": [
+                {
+                  "type": "Change",
+                  "field_name": "status",
+                  "previous_value": "solved",
+                  "value": "open"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "Score effort with Gemini": [
+      {
+        "json": {
+          "output": {
+            "topic": "billing",
+            "effort_score": 3,
+            "reason": "Customer followed up twice across chat and phone after a transfer.",
+            "summary": "Refund one of two November charges and confirm by phone."
+          }
+        }
+      }
+    ],
+    "Get recently solved tickets": [
+      {
+        "json": {
+          "id": 1001
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Score effort with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse effort score": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Score effort with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On Zendesk ticket update": {
+      "main": [
+        [
+          {
+            "node": "Prepare live ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare live ticket": {
+      "main": [
+        [
+          {
+            "node": "Set scoring config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run backtest": {
+      "main": [
+        [
+          {
+            "node": "Get recently solved tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get recently solved tickets": {
+      "main": [
+        [
+          {
+            "node": "Prepare backtest tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare backtest tickets": {
+      "main": [
+        [
+          {
+            "node": "Set scoring config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set scoring config": {
+      "main": [
+        [
+          {
+            "node": "Get ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get ticket": {
+      "main": [
+        [
+          {
+            "node": "Get comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get comments": {
+      "main": [
+        [
+          {
+            "node": "Get audits",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get audits": {
+      "main": [
+        [
+          {
+            "node": "Count effort signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Count effort signals": {
+      "main": [
+        [
+          {
+            "node": "Customer wrote since last score?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer wrote since last score?": {
+      "main": [
+        [
+          {
+            "node": "Score effort with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score effort with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Apply guardrails and route",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply guardrails and route": {
+      "main": [
+        [
+          {
+            "node": "Live mode?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Live mode?": {
+      "main": [
+        [
+          {
+            "node": "Write score to Zendesk ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log backtest score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write score to Zendesk ticket": {
+      "main": [
+        [
+          {
+            "node": "Log live score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log live score": {
+      "main": [
+        [
+          {
+            "node": "High effort?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High effort?": {
+      "main": [
+        [
+          {
+            "node": "Alert topic channel in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
