@@ -1,0 +1,1408 @@
+{
+  "name": "Chase unsigned PandaDoc documents with Gemini reminders and Slack approval",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Chase unsigned PandaDoc documents with Gemini reminders and Slack approval\n\n### How it works\nFor sales and service teams whose proposals and contracts sit in PandaDoc waiting for a signature.\n1. Every weekday morning the workflow lists PandaDoc documents that are **sent** or **viewed** but not completed, and skips expired ones.\n2. A Google Sheets log tells it how many reminders each document already got and when. Documents waiting longer than your threshold, and not reminded recently, are picked.\n3. For each document it reads the recipients and finds who still has to sign. With a signing order, only the signer whose turn it is gets reminded.\n4. Gemini writes a short reminder that fits the situation: never opened vs opened but unsigned, first vs last nudge.\n5. The draft is posted to Slack with Approve / Skip buttons. Approved reminders are sent through PandaDoc's own reminder endpoint, so they come from the document sender.\n6. After the maximum number of reminders, the document is escalated to a Slack channel for a personal call instead of another email. Every action is logged.\n\n### Setup\n1. Create a **Header Auth** credential: name `Authorization`, value `API-Key YOUR_PANDADOC_API_KEY`.\n2. Connect Google Gemini (PaLM) API, Google Sheets and Slack credentials.\n3. Create a sheet with a `Reminders` tab (headers in the note below) and paste its ID into the three Sheets nodes.\n4. Edit **Set reminder rules** and invite the Slack bot to both channels.\n5. Your n8n instance must be reachable from Slack so the approval buttons can resume the workflow.\n\n### Customization\nChange the timing rules, filter by a PandaDoc tag, or edit the tone in the Gemini prompt.",
+        "height": 1020,
+        "width": 600
+      },
+      "id": "41bb3bf9-09b0-444e-b0fa-16c9c3713ed4",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1040,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Find documents waiting too long\nSent or viewed documents are compared with the reminder log and your timing rules.",
+        "height": 560,
+        "width": 1340,
+        "color": 7
+      },
+      "id": "20301093-c879-4582-8273-ddfd68010e0e",
+      "name": "Sticky Note - Find",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Find who still has to sign\nOnly signers who have not completed, and whose turn it is, are reminded.",
+        "height": 560,
+        "width": 660,
+        "color": 7
+      },
+      "id": "4c55982e-ee92-4cf8-a54e-f9ec485b44a9",
+      "name": "Sticky Note - Signers",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Escalate after the last reminder\nNo more emails: a person is asked to follow up directly.",
+        "height": 300,
+        "width": 700,
+        "color": 7
+      },
+      "id": "5ef13fe6-0f04-428f-8826-1f3af80b9a0e",
+      "name": "Sticky Note - Escalate",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        -620
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Draft, approve, send\nGemini drafts each reminder, a rep approves it in Slack, PandaDoc sends it. One document at a time.",
+        "height": 560,
+        "width": 1900,
+        "color": 7
+      },
+      "id": "6557c5e9-48ca-4cc3-8976-dc3795815c97",
+      "name": "Sticky Note - Approve",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1640,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Reminders tab headers\n`document_id, document_name, reminder_count, last_reminded_at, last_action, last_detail`",
+        "height": 180,
+        "width": 460,
+        "color": 7
+      },
+      "id": "1334b0d9-5604-41ef-b2ec-43e1b7fd9936",
+      "name": "Sticky Note - Sheet",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "dc8af72c-74c6-41a4-80fc-abd567df851d",
+      "name": "Every weekday at 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -340,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d5da6fc8-1532-47e8-9bdc-5f28d49c5c62",
+              "name": "staleAfterDays",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "403addb0-7f24-4b75-951f-1c9e89405836",
+              "name": "daysBetweenReminders",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "3a6a5cb8-b9df-4f10-b752-40d8c1eaf8bd",
+              "name": "maxReminders",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "93c08295-8ee1-426c-afb6-c665e996005f",
+              "name": "maxDocumentsPerRun",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "4ce63148-f03e-4f1b-b681-c0835825270a",
+              "name": "documentTag",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "05742c8c-bb6d-4181-86d8-da769deb373b",
+              "name": "approvalChannel",
+              "value": "#sales-approvals",
+              "type": "string"
+            },
+            {
+              "id": "cab74472-9fcb-4ce0-9ae9-257b50f0f8e0",
+              "name": "escalationChannel",
+              "value": "#sales-team",
+              "type": "string"
+            },
+            {
+              "id": "1e88a084-0903-4ab7-ac59-02aa1b94653d",
+              "name": "senderCompany",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "7b08554f-eba7-4c8b-854a-0f32ec714b2e",
+              "name": "approvalTimeoutHours",
+              "value": 8,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "1a08daec-d865-436f-ae2f-27035a7334f1",
+      "name": "Set reminder rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reminders",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "93daf9d5-baf5-4ac5-9d70-61f660b32d2d",
+      "name": "Read reminder log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        100,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// PandaDoc status codes: 1 = document.sent, 5 = document.viewed\nconst cfg = $('Set reminder rules').first().json;\nreturn [1, 5].map((status) => ({ json: { status, tag: cfg.documentTag || '' } }));"
+      },
+      "id": "75061e0c-aa27-473d-969a-c0515af1b464",
+      "name": "Build status filters",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.pandadoc.com/public/v1/documents?status={{ $json.status }}&count=100&order_by=date_sent{{ $json.tag ? '&tag=' + encodeURIComponent($json.tag) : '' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "85d937fe-8520-481e-871c-87285b8b8792",
+      "name": "List sent and viewed documents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        540,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "PandaDoc API key (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set reminder rules').first().json;\nconst log = {};\nfor (const row of $('Read reminder log').all()) {\n  if (row.json.document_id) log[String(row.json.document_id)] = row.json;\n}\nconst now = Date.now();\nconst DAY = 864e5;\nconst seen = new Set();\nconst due = [];\nfor (const doc of $input.all().flatMap((i) => i.json.results || [])) {\n  if (seen.has(doc.id) || !doc.date_sent) continue;\n  seen.add(doc.id);\n  if (doc.expiration_date && Date.parse(doc.expiration_date) < now) continue;\n  const prev = log[doc.id] || {};\n  if (prev.last_action === 'escalated') continue; // a person owns it now\n  const sent = Number(prev.reminder_count || 0);\n  const daysWaiting = Math.floor((now - Date.parse(doc.date_sent)) / DAY);\n  const daysSinceLast = prev.last_reminded_at ? Math.floor((now - Date.parse(prev.last_reminded_at)) / DAY) : Infinity;\n  if (daysWaiting < Number(cfg.staleAfterDays) || daysSinceLast < Number(cfg.daysBetweenReminders)) continue;\n  due.push({ json: {\n    document_id: doc.id, document_name: doc.name, status: doc.status, days_waiting: daysWaiting,\n    reminders_sent: sent, action: sent >= Number(cfg.maxReminders) ? 'escalate' : 'remind',\n  } });\n}\ndue.sort((a, b) => b.json.days_waiting - a.json.days_waiting);\nreturn due.slice(0, Number(cfg.maxDocumentsPerRun));"
+      },
+      "id": "d4b00f18-e109-4e25-835e-5039fb35e0e5",
+      "name": "Pick documents due for a reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.pandadoc.com/public/v1/documents/{{ $json.document_id }}/details",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "b555d6de-e71b-446d-9c21-0a8332c0d18a",
+      "name": "Get document details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1000,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "PandaDoc API key (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Keep signers who have not completed. With a signing order, only the current signer can get a reminder.\nreturn $input.all().map((item, i) => {\n  const pick = $('Pick documents due for a reminder').itemMatching(i).json;\n  const d = item.json;\n  const signers = (d.recipients || []).filter((r) => r.recipient_type === 'signer');\n  const pending = signers.filter((r) => !r.has_completed);\n  const orders = pending.map((r) => r.signing_order).filter((o) => o !== null && o !== undefined);\n  const current = orders.length ? pending.filter((r) => r.signing_order === Math.min(...orders)) : pending;\n  const name = (r) => `${r.first_name || ''} ${r.last_name || ''}`.trim() || r.email;\n  const total = d.grand_total && Number(d.grand_total.amount) > 0 ? `${d.grand_total.amount} ${d.grand_total.currency}` : '';\n  return { json: {\n    ...pick,\n    pending: current.map((r) => ({ id: r.id, name: name(r), email: r.email, role: r.role || '' })),\n    pending_names: current.map(name).join(', '),\n    signed_names: signers.filter((r) => r.has_completed).map(name).join(', '),\n    value: total,\n    sender_name: d.sent_by ? `${d.sent_by.first_name || ''} ${d.sent_by.last_name || ''}`.trim() : '',\n    opened: pick.status === 'document.viewed',\n    document_url: `https://app.pandadoc.com/a/#/documents/${d.id}`,\n  } };\n}).filter((item) => item.json.pending.length > 0);"
+      },
+      "id": "f3046b68-0729-4308-8f75-72b5e3d91883",
+      "name": "Find signers still pending",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a8c4e40a-876c-473d-85d3-fa5cf53252bf",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "escalate",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "5b312a15-ad94-4e1b-b7d9-3981cdea452f",
+      "name": "Reminder limit reached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set reminder rules').first().json.escalationChannel }}",
+          "mode": "name"
+        },
+        "text": "=:telephone_receiver: *{{ $json.document_name }}* is still unsigned after {{ $json.reminders_sent }} reminders ({{ $json.days_waiting }} days since it was sent).\nWaiting on: {{ $json.pending_names }}{{ $json.value ? '\\nValue: ' + $json.value : '' }}\nSender: {{ $json.sender_name || 'unknown' }}. Please follow up personally. No more automatic reminders will be sent.\n{{ $json.document_url }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "71568322-afc2-4218-bce8-9c6b89d6655d",
+      "name": "Ask team to call about stalled document",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1700,
+        -440
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reminders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $('Reminder limit reached?').item.json.document_id }}",
+            "document_name": "={{ $('Reminder limit reached?').item.json.document_name }}",
+            "reminder_count": "={{ $('Reminder limit reached?').item.json.reminders_sent }}",
+            "last_reminded_at": "={{ $now.toISO() }}",
+            "last_action": "escalated",
+            "last_detail": "Posted to escalation channel"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_name",
+              "displayName": "document_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_reminded_at",
+              "displayName": "last_reminded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_detail",
+              "displayName": "last_detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "document_id"
+      },
+      "id": "864033a0-1ba5-44b3-b957-93d174027b00",
+      "name": "Mark document as escalated",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1940,
+        -440
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a short, polite reminder email asking the recipient to review and sign a document in PandaDoc.\nThe email is sent by PandaDoc on behalf of {{ $json.sender_name || $('Set reminder rules').first().json.senderCompany }} from {{ $('Set reminder rules').first().json.senderCompany }}. PandaDoc adds the button to open the document, so do not include links.\n\nDocument: {{ $json.document_name }}\nRecipient(s): {{ $json.pending_names }}\nAlready signed by: {{ $json.signed_names || 'nobody yet' }}\nDays since sent: {{ $json.days_waiting }}\nRecipient has opened it: {{ $json.opened ? 'yes' : 'no' }}\nThis is reminder {{ $json.reminders_sent + 1 }} of {{ $('Set reminder rules').first().json.maxReminders }}.\n\nRules:\n- If not opened, assume it may have been missed. If opened, offer to answer questions or adjust details.\n- The last reminder may say this is the final automatic reminder.\n- Do not invent deadlines, discounts, prices or facts that are not listed above.\n- Max 90 words, plain friendly tone, address the recipient by first name, no signature block.\nReturn subject (max 70 characters) and message.",
+        "hasOutputParser": true
+      },
+      "id": "ae030b68-0816-44be-8a89-9f040eb646f9",
+      "name": "Write reminder with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "30180378-df62-4a61-8255-e584d8e6d6f3",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1620,
+        220
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"subject\": \"Quick reminder: Website redesign proposal\",\n  \"message\": \"Hi Dana, just checking that the proposal reached you. If anything needs a tweak before you sign, reply and we will adjust it.\"\n}"
+      },
+      "id": "fd59de46-fdce-4991-a6f7-30bd6503b83d",
+      "name": "Parse reminder",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1820,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map((item, i) => ({\n  json: {\n    ...$('Reminder limit reached?').itemMatching(i).json,\n    subject: String(item.json.output?.subject || 'Reminder: document waiting for your signature').slice(0, 500),\n    message: String(item.json.output?.message || '').slice(0, 4900),\n  },\n}));"
+      },
+      "id": "ac40a32d-e814-4b9d-8bbc-951e15e75c3c",
+      "name": "Attach reminder to document",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2080,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "f9e9e841-de35-412b-b6f0-cf62df03477d",
+      "name": "Loop over reminders",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set reminder rules').first().json.approvalChannel }}",
+          "mode": "name"
+        },
+        "message": "=*Reminder draft for {{ $json.document_name }}*\nTo: {{ $json.pending_names }} | {{ $json.days_waiting }} days waiting | {{ $json.opened ? 'opened' : 'not opened' }} | reminder {{ $json.reminders_sent + 1 }}{{ $json.value ? ' | ' + $json.value : '' }}\n\n*Subject:* {{ $json.subject }}\n{{ $json.message }}\n\n{{ $json.document_url }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "Send reminder",
+            "disapproveLabel": "Skip this time"
+          }
+        },
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeAmount": "={{ $('Set reminder rules').first().json.approvalTimeoutHours }}",
+              "resumeUnit": "hours"
+            }
+          }
+        }
+      },
+      "id": "67367f9f-6ead-40bf-b286-ffbcca48c041",
+      "name": "Ask rep to approve reminder",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2540,
+        100
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b47562c9-16fb-4a50-a6d9-42c028ebb3c9",
+              "leftValue": "={{ $json.data?.approved === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "af98d0f8-755b-45c0-a5b8-b99ff9fe2a69",
+      "name": "Reminder approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2760,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.pandadoc.com/public/v1/documents/{{ $('Loop over reminders').first().json.document_id }}/send-reminder",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reminders: $('Loop over reminders').first().json.pending.map((r) => ({ recipient_id: r.id, delivery_methods: { email: true, sms: false }, email_customization: { subject: $('Loop over reminders').first().json.subject, message: $('Loop over reminders').first().json.message } })) }) }}",
+        "options": {}
+      },
+      "id": "238aa6a6-90fb-4093-af7a-950b8b3ea139",
+      "name": "Send reminder through PandaDoc",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2980,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "PandaDoc API key (Header Auth)"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// PandaDoc answers per recipient; a 200 can still contain errors (for example signing order)\nconst doc = $('Loop over reminders').first().json;\nconst res = $input.first().json;\nconst results = res.result || [];\nconst sent = results.filter((r) => r.email && r.email.status === 'sent').length;\nconst problems = res.error\n  ? [res.error.message || JSON.stringify(res.error)]\n  : results.filter((r) => r.email && r.email.status === 'error').map((r) => r.email.detail);\nreturn [{ json: {\n  ...doc,\n  outcome: sent > 0 ? 'reminded' : 'error',\n  new_count: sent > 0 ? doc.reminders_sent + 1 : doc.reminders_sent,\n  detail: problems.join('; ') || `Sent to ${sent} recipient(s)`,\n} }];"
+      },
+      "id": "08ddf0c0-ccf1-4cee-a2bb-4f68e5e577ff",
+      "name": "Check reminder result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reminders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $json.document_id }}",
+            "document_name": "={{ $json.document_name }}",
+            "reminder_count": "={{ $json.new_count }}",
+            "last_reminded_at": "={{ $now.toISO() }}",
+            "last_action": "={{ $json.outcome }}",
+            "last_detail": "={{ $json.detail }}"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_name",
+              "displayName": "document_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_reminded_at",
+              "displayName": "last_reminded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_detail",
+              "displayName": "last_detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "document_id"
+      },
+      "id": "85e7a82d-af1b-43e8-a625-25dab25e4dc7",
+      "name": "Log sent reminder",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        3420,
+        0
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Reminders",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "document_id": "={{ $('Loop over reminders').first().json.document_id }}",
+            "document_name": "={{ $('Loop over reminders').first().json.document_name }}",
+            "reminder_count": "={{ $('Loop over reminders').first().json.reminders_sent }}",
+            "last_reminded_at": "={{ $now.toISO() }}",
+            "last_action": "skipped",
+            "last_detail": "={{ $json.data ? 'Skipped by rep in Slack' : 'No answer before the approval timeout' }}"
+          },
+          "matchingColumns": [
+            "document_id"
+          ],
+          "schema": [
+            {
+              "id": "document_id",
+              "displayName": "document_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "document_name",
+              "displayName": "document_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reminder_count",
+              "displayName": "reminder_count",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_reminded_at",
+              "displayName": "last_reminded_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_action",
+              "displayName": "last_action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_detail",
+              "displayName": "last_detail",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "document_id"
+      },
+      "id": "2195466f-4fe2-4750-a805-c400ac5b5360",
+      "name": "Log skipped reminder",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2980,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all().map((i) => i.json);\nconst count = (a) => rows.filter((r) => r.last_action === a).length;\nconst failed = rows.filter((r) => r.last_action === 'error');\nconst lines = [\n  `PandaDoc reminders: ${count('reminded')} sent, ${count('skipped')} skipped, ${failed.length} failed.`,\n  ...failed.map((r) => `- ${r.document_name}: ${r.last_detail}`),\n];\nreturn [{ json: { text: lines.join('\\n') } }];"
+      },
+      "id": "72c2d811-b836-4f4d-ad93-9f359ffc7122",
+      "name": "Summarize run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2540,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set reminder rules').first().json.approvalChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "1389a50c-1687-4a8e-9830-a5ca63e3601b",
+      "name": "Post run summary",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2760,
+        -140
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Read reminder log": [
+      {
+        "json": {
+          "document_id": "docB_viewed_once",
+          "document_name": "Bookkeeping retainer - Northwind Bakery",
+          "reminder_count": 1,
+          "last_reminded_at": "2026-11-24T09:00:00.000+08:00",
+          "last_action": "reminded",
+          "last_detail": "Sent to 1 recipient(s)"
+        }
+      },
+      {
+        "json": {
+          "document_id": "docC_three_times",
+          "document_name": "Annual SEO contract - Blue Fern Studio",
+          "reminder_count": 3,
+          "last_reminded_at": "2026-11-25T09:00:00.000+08:00",
+          "last_action": "reminded",
+          "last_detail": "Sent to 1 recipient(s)"
+        }
+      }
+    ],
+    "List sent and viewed documents": [
+      {
+        "json": {
+          "results": [
+            {
+              "id": "docA_not_opened",
+              "name": "Website redesign proposal - Harbor Dental",
+              "status": "document.sent",
+              "date_created": "2026-11-18T02:00:00Z",
+              "date_modified": "2026-11-18T02:05:00Z",
+              "date_sent": "2026-11-18T02:05:00Z",
+              "expiration_date": null
+            },
+            {
+              "id": "docD_fresh",
+              "name": "Logo package quote - Kite Coffee",
+              "status": "document.sent",
+              "date_created": "2026-12-01T01:00:00Z",
+              "date_sent": "2026-12-01T01:00:00Z",
+              "expiration_date": null
+            }
+          ]
+        }
+      },
+      {
+        "json": {
+          "results": [
+            {
+              "id": "docB_viewed_once",
+              "name": "Bookkeeping retainer - Northwind Bakery",
+              "status": "document.viewed",
+              "date_created": "2026-11-10T03:00:00Z",
+              "date_sent": "2026-11-10T03:00:00Z",
+              "expiration_date": "2027-01-10T03:00:00Z"
+            },
+            {
+              "id": "docC_three_times",
+              "name": "Annual SEO contract - Blue Fern Studio",
+              "status": "document.viewed",
+              "date_created": "2026-11-01T03:00:00Z",
+              "date_sent": "2026-11-01T03:00:00Z",
+              "expiration_date": null
+            },
+            {
+              "id": "docE_expired",
+              "name": "Old quote - Expired Co",
+              "status": "document.viewed",
+              "date_created": "2026-09-01T03:00:00Z",
+              "date_sent": "2026-09-01T03:00:00Z",
+              "expiration_date": "2026-10-01T03:00:00Z"
+            }
+          ]
+        }
+      }
+    ],
+    "Get document details": [
+      {
+        "json": {
+          "id": "docC_three_times",
+          "name": "Annual SEO contract - Blue Fern Studio",
+          "status": "document.viewed",
+          "recipients": [
+            {
+              "id": "rc1",
+              "first_name": "Lee",
+              "last_name": "Park",
+              "email": "lee@example.com",
+              "recipient_type": "signer",
+              "has_completed": false,
+              "role": "Client",
+              "signing_order": null
+            }
+          ],
+          "sent_by": {
+            "first_name": "Ari",
+            "last_name": "Santoso"
+          },
+          "grand_total": {
+            "amount": "4800.00",
+            "currency": "USD"
+          }
+        }
+      },
+      {
+        "json": {
+          "id": "docB_viewed_once",
+          "name": "Bookkeeping retainer - Northwind Bakery",
+          "status": "document.viewed",
+          "recipients": [
+            {
+              "id": "rb1",
+              "first_name": "Maya",
+              "last_name": "Chen",
+              "email": "maya@example.com",
+              "recipient_type": "signer",
+              "has_completed": true,
+              "role": "Client",
+              "signing_order": 1
+            },
+            {
+              "id": "rb2",
+              "first_name": "Tom",
+              "last_name": "Reyes",
+              "email": "tom@example.com",
+              "recipient_type": "signer",
+              "has_completed": false,
+              "role": "Client",
+              "signing_order": 2
+            },
+            {
+              "id": "rb3",
+              "first_name": "Finance",
+              "last_name": "Inbox",
+              "email": "finance@example.com",
+              "recipient_type": "cc",
+              "has_completed": false,
+              "role": "Client",
+              "signing_order": null
+            }
+          ],
+          "sent_by": {
+            "first_name": "Ari",
+            "last_name": "Santoso"
+          },
+          "grand_total": {
+            "amount": "1200.00",
+            "currency": "USD"
+          }
+        }
+      },
+      {
+        "json": {
+          "id": "docA_not_opened",
+          "name": "Website redesign proposal - Harbor Dental",
+          "status": "document.sent",
+          "recipients": [
+            {
+              "id": "ra1",
+              "first_name": "Dana",
+              "last_name": "Lopez",
+              "email": "dana@example.com",
+              "recipient_type": "signer",
+              "has_completed": false,
+              "role": "Client",
+              "signing_order": null
+            }
+          ],
+          "sent_by": {
+            "first_name": "Ari",
+            "last_name": "Santoso"
+          },
+          "grand_total": {
+            "amount": "0",
+            "currency": "USD"
+          }
+        }
+      }
+    ],
+    "Write reminder with Gemini": [
+      {
+        "json": {
+          "output": {
+            "subject": "Any questions on the bookkeeping retainer?",
+            "message": "Hi Tom, Maya has already signed the bookkeeping retainer, so it is waiting on your signature. If anything in the scope or schedule needs adjusting, just reply and we will update it."
+          }
+        }
+      },
+      {
+        "json": {
+          "output": {
+            "subject": "Quick reminder: website redesign proposal",
+            "message": "Hi Dana, just checking that the website redesign proposal reached you. It may have been buried in your inbox. Happy to walk you through it on a short call if that helps."
+          }
+        }
+      }
+    ],
+    "Ask rep to approve reminder": [
+      {
+        "json": {
+          "data": {
+            "approved": true,
+            "respondedAt": "2026-12-02T01:05:00.000Z"
+          }
+        }
+      }
+    ],
+    "Send reminder through PandaDoc": [
+      {
+        "json": {
+          "result": [
+            {
+              "recipient_id": "rb2",
+              "email": {
+                "status": "sent",
+                "sent_at": "2026-12-02T01:06:00Z"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write reminder with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse reminder": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write reminder with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every weekday at 9am": {
+      "main": [
+        [
+          {
+            "node": "Set reminder rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set reminder rules": {
+      "main": [
+        [
+          {
+            "node": "Read reminder log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read reminder log": {
+      "main": [
+        [
+          {
+            "node": "Build status filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build status filters": {
+      "main": [
+        [
+          {
+            "node": "List sent and viewed documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sent and viewed documents": {
+      "main": [
+        [
+          {
+            "node": "Pick documents due for a reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick documents due for a reminder": {
+      "main": [
+        [
+          {
+            "node": "Get document details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get document details": {
+      "main": [
+        [
+          {
+            "node": "Find signers still pending",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find signers still pending": {
+      "main": [
+        [
+          {
+            "node": "Reminder limit reached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder limit reached?": {
+      "main": [
+        [
+          {
+            "node": "Ask team to call about stalled document",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Write reminder with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask team to call about stalled document": {
+      "main": [
+        [
+          {
+            "node": "Mark document as escalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write reminder with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Attach reminder to document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach reminder to document": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over reminders": {
+      "main": [
+        [
+          {
+            "node": "Summarize run",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ask rep to approve reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize run": {
+      "main": [
+        [
+          {
+            "node": "Post run summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask rep to approve reminder": {
+      "main": [
+        [
+          {
+            "node": "Reminder approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reminder approved?": {
+      "main": [
+        [
+          {
+            "node": "Send reminder through PandaDoc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log skipped reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder through PandaDoc": {
+      "main": [
+        [
+          {
+            "node": "Check reminder result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check reminder result": {
+      "main": [
+        [
+          {
+            "node": "Log sent reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log sent reminder": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log skipped reminder": {
+      "main": [
+        [
+          {
+            "node": "Loop over reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
