@@ -1,0 +1,1670 @@
+{
+  "name": "Draft client follow-up emails from Fathom meetings with Gemini, Gmail, Google Sheets and Slack review",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Draft client follow-up emails from Fathom meetings\n\n### How it works\nFor founders and agencies that record client calls in Fathom. When Fathom sends a finished meeting, the workflow checks a Google Sheets log, so a redelivered meeting is never drafted twice, and keeps client attendees only. Internal meetings stop quietly.\nGemini writes the follow-up. A check compares every number and date with the transcript, blocks words you list and caps the length. A draft that fails is not created: Slack gets the proposed text and the reasons instead.\nA draft that passes becomes a Gmail **draft** (never sent). Slack asks you to keep or delete it and why. Your answer, or no answer after 48 hours, goes in the log. Failures alert Slack and are retried on the next delivery.\n\n### Setup\n1. In Fathom, add a webhook (Settings > API Access) for this workflow's production URL, with transcript and summary included.\n2. Create a Google Sheet with a tab named Follow-up log and these headers: recording_id, meeting_title, meeting_date, client_emails, status, quality_flags, draft_id, reviewer_note, updated_at.\n3. Connect Gmail, Google Sheets, Slack and Google Gemini credentials.\n4. Fill in Set follow-up config, then publish and send a test meeting.\n\n### Customization\nEdit the Gemini prompt for tone. Change the blocked words and length limit in the config. Swap the Gemini node for Anthropic Chat Model with your own key.",
+        "height": 1120,
+        "width": 580
+      },
+      "id": "8c8f1c87-9b16-4cba-81eb-1a264fdc6fa3",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Receive the meeting and check the log\nVerify Fathom's signature, keep client attendees, then look the recording up in the Sheet. Known recordings stop here.",
+        "height": 560,
+        "width": 1560,
+        "color": 7
+      },
+      "id": "f890eefe-ee0e-4af6-ada5-ae08b5d97f3f",
+      "name": "Sticky Note - Receive and check log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Write the email and check it\nGemini writes the email. Code checks numbers, blocked words and length before any draft exists.",
+        "height": 560,
+        "width": 1100,
+        "color": 7
+      },
+      "id": "0d813afc-93f8-47c7-b65b-b6e76b597f7c",
+      "name": "Sticky Note - Write and check",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Draft, log, then ask in Slack\nPassing emails become Gmail drafts. The draft is logged first, then Slack asks whether to keep or delete it. No answer in 48 hours is also logged.",
+        "height": 560,
+        "width": 1500,
+        "color": 7
+      },
+      "id": "b1bf60e4-2dd7-4a73-a6f8-3df35bca91c0",
+      "name": "Sticky Note - Draft and ask",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Apply the decision\nDeleting removes only the draft. Your note on what was wrong is saved in the log.",
+        "height": 640,
+        "width": 560,
+        "color": 7
+      },
+      "id": "4d61ea7f-c6cf-4f1b-9f0e-913b95c73db0",
+      "name": "Sticky Note - Apply decision",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Skips, flags and failures\nNo content, failed checks and failed steps each post to Slack and are logged.",
+        "height": 440,
+        "width": 1400,
+        "color": 7
+      },
+      "id": "13edf39e-e2c4-4a25-b7a4-0b31aa4c6f16",
+      "name": "Sticky Note - Skips flags failures",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2280,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 6. Write the log\nOne Sheet row per recording, updated as its status changes.",
+        "height": 300,
+        "width": 620,
+        "color": 7
+      },
+      "id": "fb5bb8d4-14f5-45b7-b9c0-f258c1b69e56",
+      "name": "Sticky Note - Log",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        4040,
+        700
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fathom-meeting-followup",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "fa747c7f-33e1-44d0-86aa-6ad89f553c54",
+      "name": "Fathom meeting content ready",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        680,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "46b427ec-e3f8-41ee-a2a2-bdac29e470c5",
+              "name": "yourCompany",
+              "value": "Your Company",
+              "type": "string"
+            },
+            {
+              "id": "1b795b2f-9e05-4e23-b8d9-cb52a790d9d5",
+              "name": "senderName",
+              "value": "Your Name",
+              "type": "string"
+            },
+            {
+              "id": "b7de7bd5-37e9-43aa-9d4e-dc6cb57b1dc6",
+              "name": "slackChannel",
+              "value": "#client-followups",
+              "type": "string"
+            },
+            {
+              "id": "65ad0cf8-1cdd-43b2-bca2-2b824cad6bef",
+              "name": "internalDomains",
+              "value": "yourcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "6f3fdaac-8fb4-4bc4-8d0f-aaad377bbfdf",
+              "name": "fathomWebhookSecret",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "858cd27d-dad6-4abb-a479-ba38b37b379a",
+              "name": "maxTranscriptChars",
+              "value": 60000,
+              "type": "number"
+            },
+            {
+              "id": "b2cfd3db-c52f-403c-88d0-a5da13f1d998",
+              "name": "sheetId",
+              "value": "YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "b88dd88e-a8cf-43b8-af57-c7f04afbb837",
+              "name": "sheetTab",
+              "value": "Follow-up log",
+              "type": "string"
+            },
+            {
+              "id": "196c3cf0-a77c-4bce-904d-b0edfc13fdd7",
+              "name": "neverMentionWords",
+              "value": "margin, markup, internal only",
+              "type": "string"
+            },
+            {
+              "id": "c794fbd0-dcec-46a1-91ad-439f1bf3fe0e",
+              "name": "maxEmailWords",
+              "value": 220,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "da1f450e-0ca8-4f70-abd1-efcc5d827f2f",
+      "name": "Set follow-up config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reads the Fathom webhook body, and optionally verifies Fathom's signature.\nconst cfg = $('Set follow-up config').first().json;\nconst hook = $input.first();\nconst headers = hook.json.headers || {};\nconst meeting = hook.json.body;\nif (!meeting || typeof meeting !== 'object' || Array.isArray(meeting)) {\n  throw new Error('The request body is not a Fathom meeting JSON object. Check that the Fathom webhook destination is this workflow\\'s production URL.');\n}\n\nconst secret = String(cfg.fathomWebhookSecret || '').trim();\nif (secret) {\n  // Fathom signs \"<webhook-id>.<webhook-timestamp>.<raw body>\" with HMAC-SHA256 (docs: developers.fathom.ai/webhooks)\n  const crypto = require('crypto');\n  const id = headers['webhook-id'];\n  const ts = headers['webhook-timestamp'];\n  const sigHeader = headers['webhook-signature'];\n  if (!id || !ts || !sigHeader) throw new Error('Signature check is on, but the webhook-id, webhook-timestamp or webhook-signature header is missing.');\n  if (Math.abs(Math.floor(Date.now() / 1000) - parseInt(ts, 10)) > 300) throw new Error('Fathom signature check failed: timestamp is more than 5 minutes old.');\n  const raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\n  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');\n  const expected = crypto.createHmac('sha256', key).update(id + '.' + ts + '.' + raw).digest('base64');\n  const ok = String(sigHeader).split(' ').map((s) => (s.includes(',') ? s.split(',')[1] : s)).some((sig) => {\n    const a = Buffer.from(expected);\n    const b = Buffer.from(sig);\n    return a.length === b.length && crypto.timingSafeEqual(a, b);\n  });\n  if (!ok) throw new Error('Fathom signature check failed: the signature does not match. Check the whsec_ secret in Set follow-up config.');\n}\n\n// Repeat deliveries are caught later by the Google Sheets follow-up log (one row per recording).\nreturn [{ json: { meeting, webhook_id: headers['webhook-id'] || null } }];"
+      },
+      "id": "383e61ba-d3ea-432f-9bfb-c5c95c88cc42",
+      "name": "Verify Fathom signature and read meeting",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finds the external (client) attendees and prepares clean text for Gemini.\n// Internal-only meetings end here quietly. Meetings with clients but no summary/transcript get a \"skipped\" note.\nconst cfg = $('Set follow-up config').first().json;\nconst m = $input.first().json.meeting;\n\nconst internal = new Set(String(cfg.internalDomains || '').split(',').map((s) => s.trim().toLowerCase().replace(/^@/, '')).filter(Boolean));\nif (m.recorded_by && m.recorded_by.email_domain) internal.add(String(m.recorded_by.email_domain).toLowerCase());\nconst domainOf = (i) => String(i.email_domain || String(i.email || '').split('@')[1] || '').toLowerCase();\nconst isRoom = (d) => d === 'resource.calendar.google.com' || d === 'group.calendar.google.com';\n\nconst seenEmails = new Set();\nconst external = (Array.isArray(m.calendar_invitees) ? m.calendar_invitees : []).filter((i) => {\n  if (!i || !i.email || i.is_external === false) return false;\n  const d = domainOf(i);\n  const email = String(i.email).toLowerCase();\n  if (internal.has(d) || isRoom(d) || seenEmails.has(email)) return false;\n  seenEmails.add(email);\n  return true;\n}).map((i) => ({ name: i.name || '', email: String(i.email).trim() }));\n\nif (external.length === 0) return []; // nothing to follow up with\n\nconst firstName = (p) => {\n  const n = String(p.name || '').trim().split(/\\s+/)[0];\n  return n || '';\n};\nconst names = external.map(firstName).filter(Boolean);\nconst greeting = names.length === 0 ? 'Hi there,'\n  : names.length === 1 ? 'Hi ' + names[0] + ','\n  : 'Hi ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] + ',';\n\nconst summary = m.default_summary && typeof m.default_summary.markdown_formatted === 'string' ? m.default_summary.markdown_formatted.trim() : '';\nconst rows = Array.isArray(m.transcript) ? m.transcript : [];\nlet transcript = rows.map((t) => '[' + (t.timestamp || '') + '] ' + ((t.speaker && t.speaker.display_name) || 'Speaker') + ': ' + (t.text || '')).join('\\n');\nconst max = Number(cfg.maxTranscriptChars) || 60000;\nconst truncated = transcript.length > max;\nif (truncated) transcript = transcript.slice(0, max) + '\\n[transcript cut here to keep the prompt short]';\n\nconst actions = (Array.isArray(m.action_items) ? m.action_items : []).filter((a) => a && a.description)\n  .map((a) => a.description + (a.assignee && a.assignee.name ? ' (' + a.assignee.name + ')' : ''));\n\nconst hasContent = summary.length > 0 || transcript.trim().length >= 200;\nconst startIso = m.scheduled_start_time || m.recording_start_time || m.created_at || '';\nreturn [{ json: {\n  recording_id: String(m.recording_id || m.id || $input.first().json.webhook_id || ((m.share_url || m.url || m.title || 'meeting') + '|' + String(startIso).slice(0, 10))),\n  can_draft: hasContent,\n  skip_reason: hasContent ? '' : 'no_summary_or_transcript',\n  meeting_title: m.meeting_title || m.title || 'Meeting',\n  meeting_date: String(startIso).slice(0, 10),\n  share_url: m.share_url || m.url || '',\n  recorded_by_name: (m.recorded_by && m.recorded_by.name) || '',\n  external_attendees: external,\n  external_emails: external.map((p) => p.email).join(', '),\n  external_names_text: external.map((p) => (p.name ? p.name + ' <' + p.email + '>' : p.email)).join(', '),\n  greeting,\n  summary,\n  transcript,\n  transcript_truncated: truncated,\n  fathom_action_items: actions,\n  transcript_language: m.transcript_language || 'en',\n} }];"
+      },
+      "id": "bcc2baab-5ba4-47c9-8b78-f9e200ff0b64",
+      "name": "Find external attendees and prepare meeting data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetTab }}",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "a117a599-cfa4-4dec-be8d-b27cdef5b76d",
+      "name": "Read follow-up log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1640,
+        200
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Looks this recording up in the follow-up log. A recording that already has a row is skipped,\n// unless its last status is \"error\" (then a Fathom redelivery or a manual re-run tries again).\nconst meeting = $('Find external attendees and prepare meeting data').first().json;\nconst rows = $input.all().map((i) => i.json).filter((r) => r && r.recording_id);\nconst mine = rows.filter((r) => String(r.recording_id) === String(meeting.recording_id));\nconst handled = mine.find((r) => String(r.status || '').toLowerCase() !== 'error');\nreturn [{ json: { ...meeting, is_new: !handled, previous_status: handled ? String(handled.status || '') : '' } }];"
+      },
+      "id": "5f1ca018-d2e4-46b6-8d4e-cebc406e901b",
+      "name": "Check follow-up log for this recording",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "15c738e9-d01d-47f3-b90b-cd79e27ed597",
+              "leftValue": "={{ $json.is_new }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "65c9fd92-5b36-4dec-9fae-71d2a670d6a2",
+      "name": "New recording?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2120,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "89b3ee27-f6ee-4c78-ade2-2e143daea304",
+      "name": "Skip: already handled",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2120,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "544b7cee-aad7-4a68-af23-d575d117e4d6",
+              "leftValue": "={{ $json.can_draft }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "02f9e7aa-3be5-44de-843b-73b1f955dd83",
+      "name": "Summary or transcript available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2360,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write client follow-up emails for {{ $('Set follow-up config').first().json.yourCompany }}. The email will go out under the name of {{ $('Set follow-up config').first().json.senderName }}.\n\nMeeting: {{ $json.meeting_title }} ({{ $json.meeting_date }})\nClient attendees: {{ $json.external_names_text }}\nLanguage of the meeting: {{ $json.transcript_language }}\n\nMeeting summary from Fathom (may be empty):\n{{ $json.summary || 'not available' }}\n\nAction items detected by Fathom (may be empty):\n{{ $json.fathom_action_items.length ? $json.fathom_action_items.join('\\n') : 'none' }}\n\nTranscript:\n{{ $json.transcript || 'not available' }}\n\nRules:\n- Use only facts from the summary and transcript. Never invent prices, dates, deadlines, names or promises. If something was left open, say it is still open.\n- Write for the client: warm, plain and specific, in the language of the meeting. Refer to our team as \"we\" (never by name, because the email is signed by one person) and to the client as \"you\". Do not include internal remarks, margins, capacity, or anything said among our own team.\n- opening: one short paragraph (max 60 words) that thanks them and recalls the main outcome. No greeting and no sign-off.\n- agreed_points: 2 to 5 short bullets of what was agreed or decided.\n- action_items: only tasks clearly stated in the meeting. Start each with who does it, either \"We will ...\" or \"You will ...\", and keep the date if one was stated. Use an empty list if there are none.\n- next_step: one sentence naming the next step that was discussed. Do not start it with \"Next step\" or \"Our next step\". If none was discussed, suggest agreeing one, without inventing a date.\n- subject: max 70 characters, specific to this meeting.\n- internal_recap: 2 or 3 sentences for our own team about what happened and any risk or open question. This is not part of the email.",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "f370ae65-8e5d-401d-895d-918ecc2fe7a9",
+      "name": "Write follow-up email with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2600,
+        160
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "6fcc93d3-feb2-4e39-8de3-c034ae1b85b6",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2520,
+        400
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"subject\": \"Next steps for your website refresh\",\n  \"opening\": \"Thank you for your time today. We agreed on the scope for the refresh and who sends what next.\",\n  \"agreed_points\": [\n    \"Six core pages in scope\",\n    \"Booking button keeps linking to your current tool\"\n  ],\n  \"action_items\": [\n    \"We will send the quote by 4 December\",\n    \"You will send photos and bios by 10 December\"\n  ],\n  \"next_step\": \"A 30-minute call on 8 December to review the quote.\",\n  \"internal_recap\": \"Scope agreed. Budget ceiling stated. Launch date still open.\"\n}"
+      },
+      "id": "40d0ea55-f6da-4a23-bdc5-e3a29d9f8b7c",
+      "name": "Parse follow-up email",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2700,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Turns Gemini's structured answer into the final plain-text email, then checks it before any draft exists.\n// Flags: numbers or dates that are not in the meeting, words you never want mentioned, an empty or very long email.\nconst cfg = $('Set follow-up config').first().json;\nconst meeting = $('Check follow-up log for this recording').first().json;\nconst out = $input.first().json.output || {};\n\nconst clean = (s) => String(s == null ? '' : s).replace(/\\r/g, '').trim();\nconst list = (a) => (Array.isArray(a) ? a : []).map(clean).filter(Boolean);\nconst subject = clean(out.subject).replace(/^subject:\\s*/i, '').replace(/\\s+/g, ' ').slice(0, 120);\nconst opening = clean(out.opening);\nconst agreed = list(out.agreed_points);\nconst actions = list(out.action_items);\nconst nextStep = clean(out.next_step);\nconst recap = clean(out.internal_recap);\n\nconst parts = [meeting.greeting, '', opening];\nif (agreed.length) parts.push('', 'What we agreed:', ...agreed.map((x) => '- ' + x));\nif (actions.length) parts.push('', 'Action items:', ...actions.map((x) => '- ' + x));\nif (nextStep) parts.push('', 'Next step: ' + nextStep);\nparts.push('', 'Best regards,', cfg.senderName, cfg.yourCompany);\nconst emailBody = parts.join('\\n');\n\n// ---- quality checks ----\nconst flags = [];\nif (!subject) flags.push('Gemini returned no subject');\nif (!opening) flags.push('Gemini returned no opening paragraph');\nconst written = [subject, opening, ...agreed, ...actions, nextStep].join('\\n');\nconst norm = (t) => t.replace(/[.,]/g, '');\nconst source = [meeting.summary, meeting.transcript, ...(meeting.fathom_action_items || [])].join('\\n');\nconst sourceNumbers = new Set((source.match(/\\d+(?:[.,]\\d+)*/g) || []).map(norm));\nconst unknown = [...new Set((written.match(/\\d+(?:[.,]\\d+)*/g) || []).map(norm))].filter((n) => !sourceNumbers.has(n));\nif (unknown.length) flags.push('number or date not found in the meeting: ' + unknown.slice(0, 5).join(', '));\nconst blocked = String(cfg.neverMentionWords || '').split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);\nconst hits = blocked.filter((w) => written.toLowerCase().includes(w));\nif (hits.length) flags.push('mentions a blocked word: ' + hits.join(', '));\nconst maxWords = Number(cfg.maxEmailWords) || 220;\nconst words = emailBody.split(/\\s+/).filter(Boolean).length;\nif (words > maxWords) flags.push('email is ' + words + ' words (limit ' + maxWords + ')');\n\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst slackLines = [\n  ':memo: *Follow-up draft: ' + esc(meeting.meeting_title) + '*' + (meeting.meeting_date ? ' (' + meeting.meeting_date + ')' : ''),\n  'To: ' + esc(meeting.external_names_text),\n  '*Subject:* ' + esc(subject),\n];\nif (recap) slackLines.push('', '*Recap:* ' + esc(recap));\nif (actions.length) slackLines.push('', '*Action items:*', ...actions.map((x) => '\\u2022 ' + esc(x)));\nif (nextStep) slackLines.push('', '*Next step:* ' + esc(nextStep));\n\nreturn [{ json: {\n  recording_id: meeting.recording_id,\n  meeting_title: meeting.meeting_title,\n  meeting_date: meeting.meeting_date,\n  share_url: meeting.share_url,\n  email_to: meeting.external_emails,\n  email_subject: subject,\n  email_body: emailBody,\n  slack_summary: slackLines.join('\\n'),\n  needs_review: flags.length > 0,\n  quality_flags: flags,\n  quality_flags_text: flags.join('; '),\n} }];"
+      },
+      "id": "6bb8e4dd-a7ef-4c75-b13a-beaf5e271b75",
+      "name": "Build email text and check quality",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4e0d822d-42ce-4a3f-a63c-771b179a7c42",
+              "leftValue": "={{ $json.needs_review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "0f8caba5-f5da-415a-b8f7-4c005ac37ccc",
+      "name": "Draft passes checks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3200,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.email_subject }}",
+        "emailType": "text",
+        "message": "={{ $json.email_body }}",
+        "options": {
+          "sendTo": "={{ $json.email_to }}"
+        }
+      },
+      "id": "10fc87f5-4d4c-4e5f-bb07-d01b300aaa4f",
+      "name": "Create Gmail draft (not sent)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3440,
+        160
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "85fe920d-4af3-4f70-a08d-ce3c9c5c424d",
+              "name": "log_status",
+              "value": "draft_created",
+              "type": "string"
+            },
+            {
+              "id": "bfbb2a96-b1ac-4e16-8ecd-35d77a8b5a84",
+              "name": "log_draft_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "51c43f9d-49cb-4fe6-9a75-d313be978dfa",
+              "name": "log_note",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1cd34c30-6f56-4c0f-90e3-baa9d2dd5d42",
+      "name": "Log: draft created",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3680,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds one log row. Every path ends here, so the Google Sheet always shows what happened to each recording.\nconst j = $input.first().json;\nconst safe = (name) => { try { return $(name).first().json; } catch (e) { return {}; } };\nconst m = safe('Check follow-up log for this recording');\nconst b = safe('Build email text and check quality');\nconst d = safe('Log: draft created');\nreturn [{ json: {\n  recording_id: String(m.recording_id || ''),\n  meeting_title: m.meeting_title || '',\n  meeting_date: m.meeting_date || '',\n  client_emails: m.external_emails || '',\n  status: j.log_status || '',\n  quality_flags: b.quality_flags_text || '',\n  draft_id: d.log_draft_id || '',\n  reviewer_note: String(j.log_note || '').slice(0, 500),\n  updated_at: new Date().toISOString(),\n} }];"
+      },
+      "id": "8f8ce1d1-4b83-4e09-b423-ea02d02bd523",
+      "name": "Prepare draft-created log row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3920,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetTab }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "recording_id": "={{ $json.recording_id }}",
+            "meeting_title": "={{ $json.meeting_title }}",
+            "meeting_date": "={{ $json.meeting_date }}",
+            "client_emails": "={{ $json.client_emails }}",
+            "status": "={{ $json.status }}",
+            "quality_flags": "={{ $json.quality_flags }}",
+            "draft_id": "={{ $json.draft_id }}",
+            "reviewer_note": "={{ $json.reviewer_note }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "matchingColumns": [
+            "recording_id"
+          ],
+          "schema": [
+            {
+              "id": "recording_id",
+              "displayName": "recording_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "meeting_title",
+              "displayName": "meeting_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "meeting_date",
+              "displayName": "meeting_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "client_emails",
+              "displayName": "client_emails",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quality_flags",
+              "displayName": "quality_flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_note",
+              "displayName": "reviewer_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "3a109d18-a1c6-4e95-abfb-996cebf26b25",
+      "name": "Write draft-created to follow-up log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4160,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:warning: *The follow-up log could not be updated for {{ $('Check follow-up log for this recording').first().json.meeting_title }}.* The Gmail draft exists and you can still decide on it below. If the log stays empty, a redelivered meeting could be drafted again.\n{{ JSON.stringify($json.error || 'unknown error').slice(0, 300) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "3e76f15e-eb52-4ebc-910b-e060b4ab6ef3",
+      "name": "Alert Slack: log write failed before review",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4160,
+        380
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "message": "={{ $('Build email text and check quality').first().json.slack_summary }}\n\n:email: <https://mail.google.com/mail/u/0/#drafts?compose={{ $('Create Gmail draft (not sent)').first().json.message.id }}|Open the Gmail draft>{{ $('Build email text and check quality').first().json.share_url ? '  |  :movie_camera: <' + $('Build email text and check quality').first().json.share_url + '|Fathom recording>' : '' }}\n_Not sent. Choose what happens to the draft._",
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeUnit": "hours",
+              "resumeAmount": 48
+            }
+          },
+          "appendAttribution": false,
+          "responseFormTitle": "Follow-up draft review",
+          "messageButtonLabel": "Review draft"
+        },
+        "resource": "message",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "operation": "sendAndWait",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "dropdown",
+              "fieldLabel": "Decision",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Keep draft"
+                  },
+                  {
+                    "option": "Delete draft"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldType": "textarea",
+              "fieldLabel": "What was wrong?",
+              "placeholder": "Optional. Saved in the log to help you tune the prompt."
+            }
+          ]
+        },
+        "responseType": "customForm",
+        "authentication": "oAuth2"
+      },
+      "id": "dc8c4e7b-4b2e-4b54-b43d-871d20f8cd8d",
+      "name": "Ask reviewer in Slack: keep or delete draft",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        4400,
+        160
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Keep draft",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "36b8bc92-8bb7-4cba-85bb-2d3e72aec6b3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Keep draft"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "Delete draft",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "64aa2c63-b69a-4cfb-904f-fa6fbd7dff33",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Delete draft"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No answer"
+        }
+      },
+      "id": "d8e09f6c-747b-41f2-af5c-4e7fcdc2b66c",
+      "name": "Route by reviewer decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        4640,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9d10fa1d-75db-4ba1-af17-9e6a46f8a334",
+              "name": "log_status",
+              "value": "draft_kept",
+              "type": "string"
+            },
+            {
+              "id": "1fc33cf3-20fb-4b9f-925f-f69d175da2dc",
+              "name": "log_note",
+              "value": "={{ $('Ask reviewer in Slack: keep or delete draft').first().json.data?.['What was wrong?'] || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "4ea97efb-3ecc-43a4-b0ac-393c429d53fc",
+      "name": "Log: draft kept",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4980,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "delete",
+        "messageId": "={{ $('Log: draft created').first().json.log_draft_id }}"
+      },
+      "id": "656f0cc0-c03e-4a4c-902f-7e99dbd2bc6f",
+      "name": "Delete Gmail draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4980,
+        260
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb4b09d5-c3c6-4d92-8b4d-3fe98b0e540f",
+              "name": "log_status",
+              "value": "draft_deleted",
+              "type": "string"
+            },
+            {
+              "id": "e8ac00c9-ea6d-41fa-a5b6-f356d71f3efd",
+              "name": "log_note",
+              "value": "={{ $('Ask reviewer in Slack: keep or delete draft').first().json.data?.['What was wrong?'] || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "c71be64f-7ac0-49cb-992c-27eef494a43c",
+      "name": "Log: draft deleted",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5220,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d08e9c7d-c6e4-49c7-a2e8-2dc55ec7e760",
+              "name": "log_status",
+              "value": "no_answer",
+              "type": "string"
+            },
+            {
+              "id": "407ff920-aaae-413f-ac10-9cd05c61c5a7",
+              "name": "log_note",
+              "value": "No decision within 48 hours. The draft is still in Gmail.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "0e0d24a5-3ae3-4a45-9f07-7fc8f54ddd4e",
+      "name": "Log: no answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        4980,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "31c4aa18-9f3d-422f-a61c-47fb11f7b5a1",
+              "name": "log_status",
+              "value": "skipped_no_content",
+              "type": "string"
+            },
+            {
+              "id": "37f253fd-06c4-48bc-8a8d-977afc3b599b",
+              "name": "log_note",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "1c90a1e6-cb8f-4e56-a1ed-49fe5b2ff2c0",
+      "name": "Log: skipped (no content)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2360,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:warning: *No follow-up drafted for {{ $json.meeting_title }}*{{ $json.meeting_date ? ' (' + $json.meeting_date + ')' : '' }}\nClient attendees: {{ $json.external_names_text }}\nFathom sent no summary and no usable transcript, so there was nothing to write from.{{ $json.share_url ? '\\n<' + $json.share_url + '|Open the Fathom recording>' : '' }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "be5d95f7-bc6b-466d-aa36-5fad1d4f2d6a",
+      "name": "Post skipped meeting note in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2600,
+        680
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d282c830-fd6d-4e0e-828b-a34d779f500b",
+              "name": "log_status",
+              "value": "needs_review",
+              "type": "string"
+            },
+            {
+              "id": "17fd7a1d-38f9-49f1-8a32-a02e00f0f9fe",
+              "name": "log_note",
+              "value": "={{ $json.quality_flags_text }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "c81b988f-735f-4a74-8c1a-f637a0d4d199",
+      "name": "Log: needs review",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3200,
+        680
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:mag: *Draft held back for review: {{ $json.meeting_title }}*{{ $json.meeting_date ? ' (' + $json.meeting_date + ')' : '' }}\n*Why:* {{ $json.quality_flags_text }}\n\n*Proposed subject:* {{ $json.email_subject }}\n```{{ $json.email_body }}```\n_No Gmail draft was created. Check the facts against the recording{{ $json.share_url ? ' (' + $json.share_url + ')' : '' }} and write the email yourself._",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "18f72f18-ae58-4fa4-b9ce-332c3a81bdc5",
+      "name": "Post held-back draft in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3440,
+        680
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ff0c33ea-6ab9-40ae-bc4f-62d3a5a4a5f9",
+              "name": "log_status",
+              "value": "error",
+              "type": "string"
+            },
+            {
+              "id": "4dda5ca1-d6cc-410b-91be-9d5fc9c19a09",
+              "name": "log_note",
+              "value": "={{ typeof $json.error === 'string' ? $json.error : ($json.error?.message || JSON.stringify($json.error || {})) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "1e521ce5-54a4-40fc-abfa-ac3b5a6bd09f",
+      "name": "Log: failed step",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3200,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *Follow-up not drafted for {{ $('Check follow-up log for this recording').first().json.meeting_title }}*\nA step failed: {{ $json.log_note }}\nExecution {{ $execution.id }} in n8n has the details. The log row is marked error, so the next Fathom delivery or manual re-run tries again.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "bfc81d53-adac-4cea-838e-e9a496ec64a5",
+      "name": "Alert Slack about failed step",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3440,
+        880
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds one log row. Every path ends here, so the Google Sheet always shows what happened to each recording.\nconst j = $input.first().json;\nconst safe = (name) => { try { return $(name).first().json; } catch (e) { return {}; } };\nconst m = safe('Check follow-up log for this recording');\nconst b = safe('Build email text and check quality');\nconst d = safe('Log: draft created');\nreturn [{ json: {\n  recording_id: String(m.recording_id || ''),\n  meeting_title: m.meeting_title || '',\n  meeting_date: m.meeting_date || '',\n  client_emails: m.external_emails || '',\n  status: j.log_status || '',\n  quality_flags: b.quality_flags_text || '',\n  draft_id: d.log_draft_id || '',\n  reviewer_note: String(j.log_note || '').slice(0, 500),\n  updated_at: new Date().toISOString(),\n} }];"
+      },
+      "id": "e75a223f-831c-45bc-b0a2-5beab520f3ae",
+      "name": "Prepare ledger row",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4100,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.sheetTab }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "recording_id": "={{ $json.recording_id }}",
+            "meeting_title": "={{ $json.meeting_title }}",
+            "meeting_date": "={{ $json.meeting_date }}",
+            "client_emails": "={{ $json.client_emails }}",
+            "status": "={{ $json.status }}",
+            "quality_flags": "={{ $json.quality_flags }}",
+            "draft_id": "={{ $json.draft_id }}",
+            "reviewer_note": "={{ $json.reviewer_note }}",
+            "updated_at": "={{ $json.updated_at }}"
+          },
+          "matchingColumns": [
+            "recording_id"
+          ],
+          "schema": [
+            {
+              "id": "recording_id",
+              "displayName": "recording_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "meeting_title",
+              "displayName": "meeting_title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "meeting_date",
+              "displayName": "meeting_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "client_emails",
+              "displayName": "client_emails",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "quality_flags",
+              "displayName": "quality_flags",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "draft_id",
+              "displayName": "draft_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reviewer_note",
+              "displayName": "reviewer_note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "dbae764e-f4e1-48d4-bda4-b605effe442a",
+      "name": "Write result to follow-up log",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4340,
+        800
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Fathom meeting content ready": {
+      "main": [
+        [
+          {
+            "node": "Set follow-up config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set follow-up config": {
+      "main": [
+        [
+          {
+            "node": "Verify Fathom signature and read meeting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify Fathom signature and read meeting": {
+      "main": [
+        [
+          {
+            "node": "Find external attendees and prepare meeting data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find external attendees and prepare meeting data": {
+      "main": [
+        [
+          {
+            "node": "Read follow-up log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read follow-up log": {
+      "main": [
+        [
+          {
+            "node": "Check follow-up log for this recording",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check follow-up log for this recording": {
+      "main": [
+        [
+          {
+            "node": "New recording?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New recording?": {
+      "main": [
+        [
+          {
+            "node": "Summary or transcript available?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip: already handled",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary or transcript available?": {
+      "main": [
+        [
+          {
+            "node": "Write follow-up email with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: skipped (no content)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write follow-up email with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse follow-up email": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write follow-up email with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write follow-up email with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Build email text and check quality",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build email text and check quality": {
+      "main": [
+        [
+          {
+            "node": "Draft passes checks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft passes checks?": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail draft (not sent)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: needs review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Gmail draft (not sent)": {
+      "main": [
+        [
+          {
+            "node": "Log: draft created",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: draft created": {
+      "main": [
+        [
+          {
+            "node": "Prepare draft-created log row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare draft-created log row": {
+      "main": [
+        [
+          {
+            "node": "Write draft-created to follow-up log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write draft-created to follow-up log": {
+      "main": [
+        [
+          {
+            "node": "Ask reviewer in Slack: keep or delete draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Slack: log write failed before review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Slack: log write failed before review": {
+      "main": [
+        [
+          {
+            "node": "Ask reviewer in Slack: keep or delete draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask reviewer in Slack: keep or delete draft": {
+      "main": [
+        [
+          {
+            "node": "Route by reviewer decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by reviewer decision": {
+      "main": [
+        [
+          {
+            "node": "Log: draft kept",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Delete Gmail draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: no answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Delete Gmail draft": {
+      "main": [
+        [
+          {
+            "node": "Log: draft deleted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log: failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: draft kept": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: draft deleted": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: no answer": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: skipped (no content)": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post skipped meeting note in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: needs review": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Post held-back draft in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log: failed step": {
+      "main": [
+        [
+          {
+            "node": "Prepare ledger row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert Slack about failed step",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare ledger row": {
+      "main": [
+        [
+          {
+            "node": "Write result to follow-up log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
