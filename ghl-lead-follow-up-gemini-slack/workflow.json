@@ -1,0 +1,1496 @@
+{
+  "name": "Follow up unanswered GoHighLevel leads with Gemini, Slack and Google Sheets",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Follow up unanswered GoHighLevel leads with Gemini\n\n### How it works\n1. A website form, ad or GoHighLevel workflow POSTs a new lead to the **Receive new lead** webhook.\n2. The lead is created or updated in GoHighLevel and tagged `n8n-speed-to-lead`.\n3. Gemini writes a short, personal first SMS based on the lead's message. It is sent through the GoHighLevel Conversations API, logged to Google Sheets and announced in Slack.\n4. Every 15 minutes the second flow checks each lead still marked `awaiting_reply`. If the lead replied, follow-up stops. If not, Gemini writes a follow-up SMS. After the maximum number of follow-ups the lead is escalated in Slack so a person calls them.\n5. If GoHighLevel rejects a new lead, Slack gets a failure alert so no lead is lost silently.\n\n### Setup\n1. Connect credentials: HighLevel OAuth2, Google Gemini (PaLM) API, Slack and Google Sheets.\n2. Make a Google Sheet with a `Leads` tab and these headers: `contact_id, name, email, phone, source, intent, status, follow_ups, first_touch_at, last_touch_at, last_sms`. Paste its ID into all 5 Google Sheets nodes.\n3. Fill in both config nodes: GoHighLevel location ID, Slack channel, business name, follow-up delay and maximum follow-ups.\n4. Point your form at the production webhook URL, then activate.\n\n### Customization\nEdit the Gemini prompts to change tone or language, or swap SMS for email in the send nodes.",
+        "height": 860,
+        "width": 520
+      },
+      "id": "14a013a5-f2e6-4da9-838d-6e3751285a73",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. New lead: sync, first reply, alert\nWebhook in, contact upserted in GoHighLevel, Gemini drafts the first SMS, then it is sent, logged and posted to Slack. Sync failures go to the red branch.",
+        "height": 620,
+        "width": 1900,
+        "color": 7
+      },
+      "id": "2ed591af-cb9f-4679-85f6-bcfe993068e5",
+      "name": "Sticky Note - New lead",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Follow-up watchdog (every 15 minutes)\nReads leads still awaiting a reply, checks the latest GoHighLevel conversation, then stops, follows up with a Gemini SMS or escalates to Slack.",
+        "height": 700,
+        "width": 2340,
+        "color": 7
+      },
+      "id": "6433bedc-da22-451a-b68a-e745f51ea340",
+      "name": "Sticky Note - Follow-up",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ghl-new-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "ca8f069a-edd2-4716-b08d-b23ce1652707",
+      "name": "Receive new lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -120,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9d74e2d3-92a9-4fd2-b1e1-71c6cf74de2d",
+              "name": "locationId",
+              "value": "YOUR_GHL_LOCATION_ID",
+              "type": "string"
+            },
+            {
+              "id": "2420aa20-f674-4af0-b89a-d53378361b74",
+              "name": "slackChannel",
+              "value": "#new-leads",
+              "type": "string"
+            },
+            {
+              "id": "ad1a22e3-0b89-491f-b25c-2f0e5aeaded4",
+              "name": "businessName",
+              "value": "Your Business",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "06275800-ad1e-450c-818c-9ad0ae4d784a",
+      "name": "Set lead config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        100,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Accepts common form payloads (body.name or first_name/last_name)\nreturn $input.all().map((item) => {\n  const b = item.json.body ?? item.json;\n  const name = (b.name || `${b.first_name || ''} ${b.last_name || ''}`).trim();\n  const email = String(b.email || '').trim().toLowerCase();\n  const phone = String(b.phone || '').replace(/[^\\d+]/g, '');\n  if (!email && !phone) {\n    throw new Error('Lead needs at least an email or a phone number');\n  }\n  return {\n    json: {\n      name: name || 'there',\n      first_name: name ? name.split(' ')[0] : 'there',\n      email,\n      phone,\n      message: String(b.message || '').slice(0, 1500),\n      source: b.source || 'Website form',\n      received_at: new Date().toISOString(),\n    },\n  };\n});"
+      },
+      "id": "83621169-a265-4e5f-a643-8a96fca53711",
+      "name": "Normalize lead fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "create",
+        "email": "={{ $json.email }}",
+        "phone": "={{ $json.phone }}",
+        "additionalFields": {
+          "name": "={{ $json.name }}",
+          "source": "={{ $json.source }}",
+          "tags": "n8n-speed-to-lead"
+        }
+      },
+      "id": "65681b1a-f617-4506-b705-85fb8eac9534",
+      "name": "Create or update GHL contact",
+      "type": "n8n-nodes-base.highLevel",
+      "typeVersion": 2,
+      "position": [
+        540,
+        40
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write the first SMS reply to a new inbound lead for {{ $('Set lead config').first().json.businessName }}.\n\nLead first name: {{ $('Normalize lead fields').item.json.first_name }}\nSource: {{ $('Normalize lead fields').item.json.source }}\nTheir message: {{ $('Normalize lead fields').item.json.message || '(no message)' }}\n\nRules:\n- Max 300 characters, friendly, no emojis, no links.\n- Refer to what they asked about. Never invent prices, dates or promises.\n- End with one simple question that moves toward a call or booking.\n- intent is one short label, e.g. pricing, booking, support, other.",
+        "hasOutputParser": true
+      },
+      "id": "d79715fe-1c5c-4389-bfba-db354373e0f8",
+      "name": "Draft first reply with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        800,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "70d2692b-0d45-426f-8d23-2d6119699cfd",
+      "name": "Gemini model (first reply)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        720,
+        160
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"sms\": \"Hi Sam, thanks for reaching out about a leaking water heater. Is today or tomorrow better for a quick call to get you booked?\",\n  \"intent\": \"booking\"\n}"
+      },
+      "id": "06713504-c78e-468a-b496-2806a71bda61",
+      "name": "Parse first reply",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        920,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "highLevelOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-04-15"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'SMS', contactId: $('Create or update GHL contact').item.json.id, message: $json.output.sms }) }}",
+        "options": {}
+      },
+      "id": "eb1f5d26-6449-4d20-86c8-e630919c639f",
+      "name": "Send first SMS via GHL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1180,
+        -60
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('Create or update GHL contact').item.json.id }}",
+            "name": "={{ $('Normalize lead fields').item.json.name }}",
+            "email": "={{ $('Normalize lead fields').item.json.email }}",
+            "phone": "={{ $('Normalize lead fields').item.json.phone }}",
+            "source": "={{ $('Normalize lead fields').item.json.source }}",
+            "intent": "={{ $('Draft first reply with Gemini').item.json.output.intent }}",
+            "status": "awaiting_reply",
+            "follow_ups": "0",
+            "first_touch_at": "={{ $now.toISO() }}",
+            "last_touch_at": "={{ $now.toISO() }}",
+            "last_sms": "={{ $('Draft first reply with Gemini').item.json.output.sms }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "intent",
+              "displayName": "intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "follow_ups",
+              "displayName": "follow_ups",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "first_touch_at",
+              "displayName": "first_touch_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_touch_at",
+              "displayName": "last_touch_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_sms",
+              "displayName": "last_sms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "id": "e67d2cb1-0bc4-4048-bb4f-73c92dcd8df9",
+      "name": "Log lead in Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1400,
+        -60
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set lead config').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "=:inbox_tray: *New lead:* {{ $('Normalize lead fields').item.json.name }} ({{ $('Normalize lead fields').item.json.source }})\nIntent: {{ $('Draft first reply with Gemini').item.json.output.intent }}\nPhone: {{ $('Normalize lead fields').item.json.phone || '-' }} | Email: {{ $('Normalize lead fields').item.json.email || '-' }}\nAuto-reply sent: _{{ $('Draft first reply with Gemini').item.json.output.sms }}_",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "95c43b51-6fbf-4cde-8345-78ff8bff36ca",
+      "name": "Notify team in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1620,
+        -60
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, contactId: $('Create or update GHL contact').item.json.id }) }}",
+        "options": {}
+      },
+      "id": "cdf9180b-1219-4068-8cb8-0c04e81c33ad",
+      "name": "Respond lead received",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        -60
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set lead config').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *Lead did NOT reach GoHighLevel.* Please add it by hand.\nName: {{ $('Normalize lead fields').item.json.name }} | Phone: {{ $('Normalize lead fields').item.json.phone || '-' }} | Email: {{ $('Normalize lead fields').item.json.email || '-' }}\nError: {{ $json.error?.message || JSON.stringify($json.error || $json) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "09421ef4-a86e-4343-92f2-84d2054b67c8",
+      "name": "Alert Slack: lead sync failed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        800,
+        260
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'crm_sync_failed' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "id": "523cace4-5500-48e4-b821-e1ab1cbae382",
+      "name": "Respond sync failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1020,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "49edd703-e4d3-4c38-825c-5fb6516eb594",
+      "name": "Every 15 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0878982-e070-498e-a335-2e75c8909a8d",
+              "name": "locationId",
+              "value": "YOUR_GHL_LOCATION_ID",
+              "type": "string"
+            },
+            {
+              "id": "2e15163e-3986-437d-b0f6-7c801815db11",
+              "name": "slackChannel",
+              "value": "#new-leads",
+              "type": "string"
+            },
+            {
+              "id": "538913d7-99b7-4819-a5b7-b21b82b19801",
+              "name": "businessName",
+              "value": "Your Business",
+              "type": "string"
+            },
+            {
+              "id": "6532231f-2a0f-41ec-9605-fef044973a9a",
+              "name": "followUpAfterMinutes",
+              "value": 30,
+              "type": "number"
+            },
+            {
+              "id": "2ad876a3-56ac-4c85-bda5-4afa033a8fad",
+              "name": "maxFollowUps",
+              "value": 2,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "b39dd29e-369c-4604-96c9-b8a047608031",
+      "name": "Set follow-up config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        100,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "status",
+              "lookupValue": "awaiting_reply"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2279ee07-9f7e-4147-8356-d0b71f48f72d",
+      "name": "Get leads awaiting reply",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        740
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "// Only leads whose last touch is older than the follow-up delay\nconst cfg = $('Set follow-up config').first().json;\nconst now = Date.now();\nreturn $input.all().filter((item) => {\n  const last = Date.parse(item.json.last_touch_at);\n  return item.json.contact_id && !Number.isNaN(last) &&\n    (now - last) / 60000 >= Number(cfg.followUpAfterMinutes);\n});"
+      },
+      "id": "4c36e38d-d753-4bf1-84f3-4d8f9cef3431",
+      "name": "Keep leads due for a check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/conversations/search",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "highLevelOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "={{ $('Set follow-up config').first().json.locationId }}"
+            },
+            {
+              "name": "contactId",
+              "value": "={{ $json.contact_id }}"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-04-15"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d8b3d61e-397d-4053-ad14-c08984428a99",
+      "name": "Get latest GHL conversation",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        740
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// replied -> stop, too many follow-ups -> escalate, else follow up\nconst cfg = $('Set follow-up config').first().json;\nconst leads = $('Keep leads due for a check').all();\nreturn $input.all().map((item, i) => {\n  const lead = leads[i].json;\n  const conv = (item.json.conversations || [])[0] || {};\n  const followUps = Number(lead.follow_ups || 0);\n  let action = 'follow_up';\n  if (conv.lastMessageDirection === 'inbound') action = 'replied';\n  else if (followUps >= Number(cfg.maxFollowUps)) action = 'escalate';\n  return {\n    json: { ...lead, follow_ups: followUps, last_message_body: conv.lastMessageBody || '', action },\n  };\n});"
+      },
+      "id": "aa98b94d-1fc9-4a7f-9290-9f142c05628e",
+      "name": "Decide next action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ec5fa380-b727-4e4d-b197-d5a4fa7a0bfa",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "replied",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1d1c9c44-a2aa-4624-9f50-86bb642f3d9a",
+      "name": "Lead replied?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $json.contact_id }}",
+            "status": "replied",
+            "last_touch_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "contact_id"
+          ],
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_touch_at",
+              "displayName": "last_touch_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "contact_id"
+      },
+      "id": "b566ca39-95aa-4fbb-a179-770b33454a7e",
+      "name": "Mark lead as replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1420,
+        600
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "063a7819-75ff-41c1-a718-a0bdec99e37f",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "escalate",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "51d69b34-01eb-45aa-8532-3788d2612c17",
+      "name": "Max follow-ups reached?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1420,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set follow-up config').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "=:telephone_receiver: *Lead still has not replied after {{ $json.follow_ups }} follow-ups.* Please call them.\n{{ $json.name }} | {{ $json.phone || '-' }} | {{ $json.email || '-' }} | intent: {{ $json.intent }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "10101a13-b232-4368-8576-0dd34534f0ec",
+      "name": "Escalate unanswered lead in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1660,
+        780
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('Decide next action').item.json.contact_id }}",
+            "status": "escalated",
+            "last_touch_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "contact_id"
+          ],
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_touch_at",
+              "displayName": "last_touch_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "contact_id"
+      },
+      "id": "5b011e93-32f1-435e-8923-4af352a9f4d8",
+      "name": "Mark lead as escalated",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1880,
+        780
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write follow-up SMS number {{ $json.follow_ups + 1 }} to a lead who has not replied, for {{ $('Set follow-up config').first().json.businessName }}.\n\nLead first name: {{ $json.name.split(' ')[0] }}\nWhat they asked about (intent): {{ $json.intent }}\nOur last SMS: {{ $json.last_sms }}\n\nRules:\n- Max 240 characters, polite, no emojis, no links, no pressure.\n- Do not repeat the last SMS. Never invent prices or promises.\n- Offer an easy way to reply (e.g. a time choice or YES/NO).",
+        "hasOutputParser": true
+      },
+      "id": "85aee48b-e2b4-457b-a994-5d5410f8917b",
+      "name": "Draft follow-up with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        1660,
+        1000
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "03d3a7da-7db5-4c62-b918-887de59bd959",
+      "name": "Gemini model (follow-up)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1580,
+        1220
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"sms\": \"Hi Sam, just checking in. Would a 10-minute call later today or tomorrow morning work better?\"\n}"
+      },
+      "id": "b2bd280a-ba2d-4e8d-b996-fafd67af4ab6",
+      "name": "Parse follow-up",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1780,
+        1220
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://services.leadconnectorhq.com/conversations/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "highLevelOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-04-15"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ type: 'SMS', contactId: $('Decide next action').item.json.contact_id, message: $json.output.sms }) }}",
+        "options": {}
+      },
+      "id": "9d40643a-47cf-4de9-81b0-05f0046ac870",
+      "name": "Send follow-up SMS via GHL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2040,
+        1000
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "contact_id": "={{ $('Decide next action').item.json.contact_id }}",
+            "follow_ups": "={{ $('Decide next action').item.json.follow_ups + 1 }}",
+            "last_touch_at": "={{ $now.toISO() }}",
+            "last_sms": "={{ $('Draft follow-up with Gemini').item.json.output.sms }}"
+          },
+          "matchingColumns": [
+            "contact_id"
+          ],
+          "schema": [
+            {
+              "id": "contact_id",
+              "displayName": "contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "follow_ups",
+              "displayName": "follow_ups",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_touch_at",
+              "displayName": "last_touch_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_sms",
+              "displayName": "last_sms",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "contact_id"
+      },
+      "id": "a3245679-96b7-46ad-b9ef-006f5d6f65a6",
+      "name": "Update follow-up count",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2260,
+        1000
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Receive new lead": [
+      {
+        "json": {
+          "headers": {
+            "content-type": "application/json"
+          },
+          "params": {},
+          "query": {},
+          "body": {
+            "name": "Sam Example",
+            "email": "sam@example.com",
+            "phone": "+15555550123",
+            "message": "My water heater is leaking, can someone come this week?",
+            "source": "Website form"
+          },
+          "webhookUrl": "https://your-n8n.example.com/webhook/ghl-new-lead",
+          "executionMode": "test"
+        }
+      }
+    ],
+    "Create or update GHL contact": [
+      {
+        "json": {
+          "id": "demoContactId123",
+          "name": "Sam Example",
+          "email": "sam@example.com",
+          "phone": "+15555550123",
+          "tags": [
+            "n8n-speed-to-lead"
+          ]
+        }
+      }
+    ],
+    "Draft first reply with Gemini": [
+      {
+        "json": {
+          "output": {
+            "sms": "Hi Sam, thanks for reaching out about your leaking water heater. Is today or tomorrow better for a quick call to get a visit booked?",
+            "intent": "booking"
+          }
+        }
+      }
+    ],
+    "Send first SMS via GHL": [
+      {
+        "json": {
+          "conversationId": "demoConversationId",
+          "messageId": "demoMessageId",
+          "msg": "Message queued successfully."
+        }
+      }
+    ],
+    "Get leads awaiting reply": [
+      {
+        "json": {
+          "row_number": 2,
+          "contact_id": "demoContactId123",
+          "name": "Sam Example",
+          "email": "sam@example.com",
+          "phone": "+15555550123",
+          "source": "Website form",
+          "intent": "booking",
+          "status": "awaiting_reply",
+          "follow_ups": "0",
+          "first_touch_at": "2026-01-01T09:00:00.000Z",
+          "last_touch_at": "2026-01-01T09:00:00.000Z",
+          "last_sms": "Hi Sam, thanks for reaching out..."
+        }
+      },
+      {
+        "json": {
+          "row_number": 3,
+          "contact_id": "demoContactId456",
+          "name": "Alex Demo",
+          "email": "alex@example.com",
+          "phone": "+15555550188",
+          "source": "Facebook ad",
+          "intent": "pricing",
+          "status": "awaiting_reply",
+          "follow_ups": "2",
+          "first_touch_at": "2026-01-01T08:00:00.000Z",
+          "last_touch_at": "2026-01-01T10:00:00.000Z",
+          "last_sms": "Hi Alex, just checking in..."
+        }
+      },
+      {
+        "json": {
+          "row_number": 4,
+          "contact_id": "demoContactId789",
+          "name": "Rio Sample",
+          "email": "rio@example.com",
+          "phone": "+15555550199",
+          "source": "Website form",
+          "intent": "support",
+          "status": "awaiting_reply",
+          "follow_ups": "1",
+          "first_touch_at": "2026-01-01T07:00:00.000Z",
+          "last_touch_at": "2026-01-01T07:30:00.000Z",
+          "last_sms": "Hi Rio, thanks for your message..."
+        }
+      }
+    ],
+    "Get latest GHL conversation": [
+      {
+        "json": {
+          "conversations": [
+            {
+              "id": "conv1",
+              "contactId": "demoContactId123",
+              "lastMessageDirection": "outbound",
+              "lastMessageBody": "Hi Sam, thanks for reaching out..."
+            }
+          ],
+          "total": 1
+        }
+      },
+      {
+        "json": {
+          "conversations": [
+            {
+              "id": "conv2",
+              "contactId": "demoContactId456",
+              "lastMessageDirection": "outbound",
+              "lastMessageBody": "Hi Alex, just checking in..."
+            }
+          ],
+          "total": 1
+        }
+      },
+      {
+        "json": {
+          "conversations": [
+            {
+              "id": "conv3",
+              "contactId": "demoContactId789",
+              "lastMessageDirection": "inbound",
+              "lastMessageBody": "Yes tomorrow 10am works"
+            }
+          ],
+          "total": 1
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Gemini model (first reply)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft first reply with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse first reply": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Draft first reply with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive new lead": {
+      "main": [
+        [
+          {
+            "node": "Set lead config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set lead config": {
+      "main": [
+        [
+          {
+            "node": "Normalize lead fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize lead fields": {
+      "main": [
+        [
+          {
+            "node": "Create or update GHL contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft first reply with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Send first SMS via GHL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send first SMS via GHL": {
+      "main": [
+        [
+          {
+            "node": "Log lead in Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log lead in Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Notify team in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notify team in Slack": {
+      "main": [
+        [
+          {
+            "node": "Respond lead received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Slack: lead sync failed": {
+      "main": [
+        [
+          {
+            "node": "Respond sync failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update GHL contact": {
+      "main": [
+        [
+          {
+            "node": "Draft first reply with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Slack: lead sync failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini model (follow-up)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Draft follow-up with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse follow-up": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Draft follow-up with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 15 minutes": {
+      "main": [
+        [
+          {
+            "node": "Set follow-up config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set follow-up config": {
+      "main": [
+        [
+          {
+            "node": "Get leads awaiting reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get leads awaiting reply": {
+      "main": [
+        [
+          {
+            "node": "Keep leads due for a check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep leads due for a check": {
+      "main": [
+        [
+          {
+            "node": "Get latest GHL conversation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get latest GHL conversation": {
+      "main": [
+        [
+          {
+            "node": "Decide next action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide next action": {
+      "main": [
+        [
+          {
+            "node": "Lead replied?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalate unanswered lead in Slack": {
+      "main": [
+        [
+          {
+            "node": "Mark lead as escalated",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft follow-up with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Send follow-up SMS via GHL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send follow-up SMS via GHL": {
+      "main": [
+        [
+          {
+            "node": "Update follow-up count",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lead replied?": {
+      "main": [
+        [
+          {
+            "node": "Mark lead as replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Max follow-ups reached?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Max follow-ups reached?": {
+      "main": [
+        [
+          {
+            "node": "Escalate unanswered lead in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Draft follow-up with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
