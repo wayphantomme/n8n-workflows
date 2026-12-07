@@ -1,0 +1,857 @@
+{
+  "name": "Push approved Google Sheets prospects into GoHighLevel pipelines with Gemini call prep",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Push approved Sheet prospects into GoHighLevel with Gemini call prep\n\n### How it works\n1. Every 30 minutes the workflow reads the **Prospects** tab and keeps rows where `review_status` is `approved` and `ghl_status` is still empty.\n2. Gemini writes a one-line personalized opener and three call-prep bullets from the prospect's role, company, industry and notes.\n3. Each prospect becomes a GoHighLevel contact (tagged `outbound`), an open opportunity in your chosen pipeline stage, and a call task for the salesperson with the prep notes.\n4. The row is marked `pushed` with the GoHighLevel IDs, so it is never pushed twice. Failed rows are marked `error` with the reason.\n5. A single Slack message summarizes what was pushed in that run.\n\n### Setup\n1. Connect HighLevel OAuth2, Google Gemini (PaLM) API, Google Sheets and Slack credentials.\n2. Create a sheet with a `Prospects` tab and the headers listed in the config node note. Paste its ID into the three Google Sheets nodes.\n3. In **Set pipeline config**, add your pipeline ID, stage ID, salesperson user ID, Slack channel, your offer and the batch size.\n4. Mark a test row as `approved`, run once, then activate.\n\n### Customization\nChange the Gemini prompt to match your offer or language, set a monetary value per opportunity, or add rejected-row handling.",
+        "height": 900,
+        "width": 520
+      },
+      "id": "fbadc47c-0755-4a87-98c1-d60855370842",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read approved rows\nOnly `approved` rows with an empty `ghl_status` are taken, capped by the batch size.",
+        "height": 520,
+        "width": 760,
+        "color": 7
+      },
+      "id": "454136f7-f75d-42e7-bf3d-f8a6bcf19c8a",
+      "name": "Sticky Note - Read",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Gemini call prep\nOpener plus three call-prep bullets, returned as structured JSON.",
+        "height": 520,
+        "width": 400,
+        "color": 7
+      },
+      "id": "847f474c-a8ce-4382-83fd-b9e68737c69f",
+      "name": "Sticky Note - Gemini",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Create in GoHighLevel\nContact, opportunity and call task. Any failure is written back to the row.",
+        "height": 760,
+        "width": 760,
+        "color": 7
+      },
+      "id": "320afcc2-4cc6-442a-b375-92e58e90f17b",
+      "name": "Sticky Note - CRM",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Mark row and report\nRow marked `pushed` with IDs, then one Slack summary per run.",
+        "height": 520,
+        "width": 660,
+        "color": 7
+      },
+      "id": "d9801297-2bc5-4e21-9576-3d92de52f3f2",
+      "name": "Sticky Note - Report",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1780,
+        -220
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "db7ef7af-34be-4acc-97e2-e3ebf1ebf8e0",
+      "name": "Every 30 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4eb9aa51-657a-42dc-acb0-c10fa07336d4",
+              "name": "pipelineId",
+              "value": "YOUR_GHL_PIPELINE_ID",
+              "type": "string"
+            },
+            {
+              "id": "b9b37f5a-dcb2-494f-8ff1-8eb9c33d95bf",
+              "name": "stageId",
+              "value": "YOUR_GHL_STAGE_ID",
+              "type": "string"
+            },
+            {
+              "id": "c5bac587-e877-4804-9890-35dce58917c3",
+              "name": "salespersonUserId",
+              "value": "YOUR_GHL_USER_ID",
+              "type": "string"
+            },
+            {
+              "id": "5c991f4b-0df3-4a85-b487-0d112988e11f",
+              "name": "slackChannel",
+              "value": "#outbound",
+              "type": "string"
+            },
+            {
+              "id": "5c5dc574-802e-4e65-aa6b-1c1d00bb5b70",
+              "name": "yourOffer",
+              "value": "We help B2B teams book more qualified sales calls.",
+              "type": "string"
+            },
+            {
+              "id": "4c9933e6-56dd-49c5-8917-039cce7772a7",
+              "name": "batchSize",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "334d4474-509b-4c86-8eb2-4714ff661f12",
+      "name": "Set pipeline config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        100,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Prospects",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "review_status",
+              "lookupValue": "approved"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5954563d-47bb-41e6-925a-e8129b46b34a",
+      "name": "Get approved prospects",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        320,
+        40
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Skip rows already pushed or errored, and rows without an email\nconst cfg = $('Set pipeline config').first().json;\nconst fresh = $input.all().filter((item) => {\n  const r = item.json;\n  return !String(r.ghl_status || '').trim() && String(r.email || '').includes('@');\n});\nreturn fresh.slice(0, Number(cfg.batchSize) || 20);"
+      },
+      "id": "99f1d170-e368-4032-99d6-09f1f2054e97",
+      "name": "Keep rows not yet pushed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You prepare a salesperson for a first outbound call.\n\nOur offer: {{ $('Set pipeline config').first().json.yourOffer }}\nProspect: {{ $json.first_name }} {{ $json.last_name }}, {{ $json.title }} at {{ $json.company }} ({{ $json.industry }})\nWebsite: {{ $json.website }}\nReviewer notes: {{ $json.notes || '(none)' }}\n\nReturn:\n- opener: one sentence (max 200 characters) that connects their role/company to our offer. No flattery, no invented facts.\n- call_prep: exactly three short bullets: likely pain, a question to ask, a possible objection.\nOnly use the facts given above.",
+        "hasOutputParser": true
+      },
+      "id": "c073dd36-1a23-4d26-87c9-c82092ca4996",
+      "name": "Write opener and call prep",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        700,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "13944755-90a9-4308-ac61-5b72224d37b2",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        620,
+        260
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"opener\": \"Saw that Acme is hiring two SDRs this quarter, so booking enough qualified calls is probably on your mind.\",\n  \"call_prep\": [\n    \"Likely pain: SDR ramp time and low reply rates\",\n    \"Ask: how many qualified calls per rep per week today?\",\n    \"Objection: already using an agency for outbound\"\n  ]\n}"
+      },
+      "id": "8dff2dd2-2cec-4eb3-9a3b-48fd2e798e5a",
+      "name": "Parse call prep",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        820,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "contact",
+        "operation": "create",
+        "email": "={{ $('Keep rows not yet pushed').item.json.email }}",
+        "phone": "={{ $('Keep rows not yet pushed').item.json.phone || '' }}",
+        "additionalFields": {
+          "firstName": "={{ $('Keep rows not yet pushed').item.json.first_name }}",
+          "lastName": "={{ $('Keep rows not yet pushed').item.json.last_name }}",
+          "source": "Outbound - Google Sheets",
+          "tags": "outbound,sheet-approved",
+          "website": "={{ $('Keep rows not yet pushed').item.json.website || '' }}",
+          "notes": "={{ $json.output.opener }}"
+        }
+      },
+      "id": "d25b81ba-719e-40d3-bb3f-2c0a6c7a3336",
+      "name": "Create or update contact",
+      "type": "n8n-nodes-base.highLevel",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        40
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "opportunity",
+        "operation": "create",
+        "pipelineId": "={{ $('Set pipeline config').first().json.pipelineId }}",
+        "contactId": "={{ $json.id }}",
+        "name": "={{ $('Keep rows not yet pushed').item.json.company }} - {{ $('Keep rows not yet pushed').item.json.first_name }} {{ $('Keep rows not yet pushed').item.json.last_name }}",
+        "status": "open",
+        "additionalFields": {
+          "stageId": "={{ $('Set pipeline config').first().json.stageId }}",
+          "assignedTo": "={{ $('Set pipeline config').first().json.salespersonUserId }}",
+          "companyName": "={{ $('Keep rows not yet pushed').item.json.company }}",
+          "tags": "outbound"
+        }
+      },
+      "id": "cd3e669f-1ba3-418e-96a6-84b12e6e878e",
+      "name": "Create opportunity",
+      "type": "n8n-nodes-base.highLevel",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        40
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "task",
+        "operation": "create",
+        "contactId": "={{ $('Create or update contact').item.json.id }}",
+        "title": "=Call {{ $('Keep rows not yet pushed').item.json.first_name }} at {{ $('Keep rows not yet pushed').item.json.company }}",
+        "dueDate": "={{ $now.plus({ days: 1 }).startOf('day').plus({ hours: 10 }).toISO() }}",
+        "completed": false,
+        "additionalFields": {
+          "assignedTo": "={{ $('Set pipeline config').first().json.salespersonUserId }}",
+          "body": "=Opener: {{ $('Write opener and call prep').item.json.output.opener }}\n\n- {{ $('Write opener and call prep').item.json.output.call_prep.join('\\n- ') }}"
+        }
+      },
+      "id": "91880a8e-dde1-476b-a97f-1944db2d8680",
+      "name": "Create call task",
+      "type": "n8n-nodes-base.highLevel",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        40
+      ],
+      "credentials": {
+        "highLevelOAuth2Api": {
+          "id": "",
+          "name": "GoHighLevel account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Prospects",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $('Keep rows not yet pushed').item.json.email }}",
+            "ghl_status": "pushed",
+            "ghl_contact_id": "={{ $('Create or update contact').item.json.id }}",
+            "ghl_opportunity_id": "={{ $('Create opportunity').item.json.id }}",
+            "opener": "={{ $('Write opener and call prep').item.json.output.opener }}",
+            "pushed_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ghl_status",
+              "displayName": "ghl_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ghl_contact_id",
+              "displayName": "ghl_contact_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ghl_opportunity_id",
+              "displayName": "ghl_opportunity_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "opener",
+              "displayName": "opener",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "pushed_at",
+              "displayName": "pushed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "email"
+      },
+      "id": "6303b52a-1129-4738-a2c2-006aac4c648c",
+      "name": "Mark row as pushed",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1840,
+        40
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One message per run instead of one per prospect\nconst items = $input.all();\nconst pushed = items.length;\nconst lines = items.map((_, i) => {\n  const r = $('Keep rows not yet pushed').itemMatching(i).json;\n  return `• ${r.first_name} ${r.last_name}, ${r.title} at ${r.company}`;\n});\nreturn [{ json: { text: `:rocket: *${pushed} approved prospect(s) pushed to GoHighLevel* with call tasks for tomorrow.\\n${lines.join('\\n')}` } }];"
+      },
+      "id": "e96146f4-e7d2-4070-a650-e300dc3084f8",
+      "name": "Build Slack summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2060,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set pipeline config').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "af5dbd68-a440-4de9-9dbf-737a5bbbd61b",
+      "name": "Post summary to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2280,
+        40
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Prospects",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "email": "={{ $('Keep rows not yet pushed').item.json.email }}",
+            "ghl_status": "error",
+            "error": "={{ $json.error?.message || JSON.stringify($json.error || $json).slice(0, 300) }}"
+          },
+          "matchingColumns": [
+            "email"
+          ],
+          "schema": [
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ghl_status",
+              "displayName": "ghl_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error",
+              "displayName": "error",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {},
+        "columnToMatchOn": "email"
+      },
+      "id": "5f2f5f60-2833-4bb5-9b82-c1763bb7f050",
+      "name": "Mark row as error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        340
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "### Sheet headers\n`first_name, last_name, title, company, industry, website, email, phone, notes, review_status, ghl_status, ghl_contact_id, ghl_opportunity_id, opener, pushed_at, error`",
+        "height": 200,
+        "width": 400,
+        "color": 7
+      },
+      "id": "37de6638-1ae7-4348-9226-5709c511f8b1",
+      "name": "Sticky Note - Sheet columns",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        100,
+        240
+      ]
+    }
+  ],
+  "pinData": {
+    "Get approved prospects": [
+      {
+        "json": {
+          "row_number": 2,
+          "first_name": "Jordan",
+          "last_name": "Sample",
+          "title": "Head of Sales",
+          "company": "Acme Analytics",
+          "industry": "B2B SaaS",
+          "website": "https://acme.example.com",
+          "email": "jordan@acme.example.com",
+          "phone": "",
+          "notes": "Hiring SDRs",
+          "review_status": "approved",
+          "ghl_status": ""
+        }
+      },
+      {
+        "json": {
+          "row_number": 3,
+          "first_name": "Priya",
+          "last_name": "Demo",
+          "title": "Founder",
+          "company": "Northwind Logistics",
+          "industry": "Logistics",
+          "website": "https://northwind.example.com",
+          "email": "priya@northwind.example.com",
+          "phone": "+15555550111",
+          "notes": "",
+          "review_status": "approved",
+          "ghl_status": ""
+        }
+      },
+      {
+        "json": {
+          "row_number": 4,
+          "first_name": "Lee",
+          "last_name": "Example",
+          "title": "COO",
+          "company": "Contoso Health",
+          "industry": "Healthcare",
+          "website": "https://contoso.example.com",
+          "email": "lee@contoso.example.com",
+          "phone": "",
+          "notes": "",
+          "review_status": "approved",
+          "ghl_status": "pushed"
+        }
+      }
+    ],
+    "Write opener and call prep": [
+      {
+        "json": {
+          "output": {
+            "opener": "Saw Acme is hiring SDRs, so filling their calendars is likely a priority.",
+            "call_prep": [
+              "Likely pain: SDR ramp time",
+              "Ask: qualified calls per rep per week?",
+              "Objection: already using an agency"
+            ]
+          }
+        }
+      },
+      {
+        "json": {
+          "output": {
+            "opener": "Growing a logistics team usually means sales calls compete with operations for your time.",
+            "call_prep": [
+              "Likely pain: founder-led sales bottleneck",
+              "Ask: who books calls today?",
+              "Objection: no budget this quarter"
+            ]
+          }
+        }
+      }
+    ],
+    "Create or update contact": [
+      {
+        "json": {
+          "id": "demoContact001",
+          "email": "jordan@acme.example.com"
+        }
+      },
+      {
+        "json": {
+          "id": "demoContact002",
+          "email": "priya@northwind.example.com"
+        }
+      }
+    ],
+    "Create opportunity": [
+      {
+        "json": {
+          "id": "demoOpp001",
+          "name": "Acme Analytics - Jordan Sample",
+          "status": "open"
+        }
+      },
+      {
+        "json": {
+          "id": "demoOpp002",
+          "name": "Northwind Logistics - Priya Demo",
+          "status": "open"
+        }
+      }
+    ],
+    "Create call task": [
+      {
+        "json": {
+          "id": "demoTask001",
+          "title": "Call Jordan at Acme Analytics"
+        }
+      },
+      {
+        "json": {
+          "id": "demoTask002",
+          "title": "Call Priya at Northwind Logistics"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write opener and call prep",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse call prep": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write opener and call prep",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 30 minutes": {
+      "main": [
+        [
+          {
+            "node": "Set pipeline config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set pipeline config": {
+      "main": [
+        [
+          {
+            "node": "Get approved prospects",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get approved prospects": {
+      "main": [
+        [
+          {
+            "node": "Keep rows not yet pushed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep rows not yet pushed": {
+      "main": [
+        [
+          {
+            "node": "Write opener and call prep",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write opener and call prep": {
+      "main": [
+        [
+          {
+            "node": "Create or update contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or update contact": {
+      "main": [
+        [
+          {
+            "node": "Create opportunity",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark row as error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create opportunity": {
+      "main": [
+        [
+          {
+            "node": "Create call task",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark row as error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create call task": {
+      "main": [
+        [
+          {
+            "node": "Mark row as pushed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark row as pushed": {
+      "main": [
+        [
+          {
+            "node": "Build Slack summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack summary": {
+      "main": [
+        [
+          {
+            "node": "Post summary to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
