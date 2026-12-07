@@ -1,0 +1,1403 @@
+{
+  "name": "Keep Monday.com client onboarding on track with a nudge ladder, Gemini client updates and Slack approval",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Keep Monday.com client onboarding on track\n\n### How it works\nBuilt for agencies that run client onboarding on a Monday.com board. Every weekday at 8am the workflow compares each client's stage with the days allowed and finds overdue checklist steps.\nLate work is nudged to its owner in Slack. The board remembers each nudge in two columns, so nobody is nudged twice in a day. At a set number of nudges the workflow escalates to a manager channel. When work is back on time, the counter resets.\nIf a client has had no update for N days, Gemini drafts one. A check holds back drafts that mention delays, owner names or numbers not on the board, or that skip what the client owes. A person approves, edits or skips each draft in Slack. Only then is a note saved on the Monday item. Nothing is emailed.\n\n### Setup\n1. Connect Monday.com API, Slack OAuth2 and Google Gemini credentials.\n2. Prepare a board named like boardName with the columns in Set onboarding config, plus two new ones: Nudge count (numbers) and Last nudged (date).\n3. Set slackChannel, managerSlackChannel and companyName. Run once and answer the Slack approval.\n\n### Customization\nEdit stage limits, nudge interval, escalation count and blocked words in the config. Swap the Gemini node for Anthropic Chat Model with your own key.",
+        "height": 1240,
+        "width": 580
+      },
+      "id": "50b9f1a4-2f60-4a66-aa95-b0b555f2f6b8",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Read the board and check timing\nFinds the board by name, reads items and subitems, and works out late stages, overdue steps and each client's nudge level.",
+        "height": 360,
+        "width": 1260,
+        "color": 7
+      },
+      "id": "ccb877fb-d7af-4f7d-9a1d-5cc5ebfe4a6f",
+      "name": "Sticky Note - Read board",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        640,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Pick the nudge level\nFirst or repeat nudges go to the owner. The set count escalates to managers. On-time clients reset to zero.",
+        "height": 520,
+        "width": 800,
+        "color": 7
+      },
+      "id": "e55e64a0-ede8-4b16-a34f-178f45c4f801",
+      "name": "Sticky Note - Nudge ladder",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1940,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Save the nudge state\nWrites Nudge count and Last nudged back to the board. A failed write alerts Slack.",
+        "height": 520,
+        "width": 760,
+        "color": 7
+      },
+      "id": "6e15f8e1-99fb-4de5-8aaa-5e1a151e554f",
+      "name": "Sticky Note - Save state",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Draft and check updates\nOne client at a time. Gemini writes, Code checks. A failed draft alerts Slack and the loop moves on.",
+        "height": 600,
+        "width": 1340,
+        "color": 7
+      },
+      "id": "ce3aa115-e8b5-4eb0-97df-0dfd49cd898e",
+      "name": "Sticky Note - Draft updates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1940,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 5. Ask a person, then write\nHeld-back drafts go to Slack only. Approved or skipped drafts leave a note on the Monday item. No answer writes nothing.",
+        "height": 620,
+        "width": 1260,
+        "color": 7
+      },
+      "id": "ef1a9dcc-af7d-4fbc-987d-e09f915ec3ff",
+      "name": "Sticky Note - Approve and write",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3300,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "7f87da9c-029b-4c78-8ed2-e1fd42f4a34a",
+      "name": "Every weekday at 8am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        656,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f8bdbe83-d77d-409f-929e-201ef2e89e91",
+              "name": "boardName",
+              "value": "Client onboarding (demo)",
+              "type": "string"
+            },
+            {
+              "id": "913e477a-bf45-4a77-aaed-9cc348e7f60b",
+              "name": "stageColumn",
+              "value": "Stage",
+              "type": "string"
+            },
+            {
+              "id": "e6eadfdc-09d2-48c2-9ca3-ea4f0c583f5b",
+              "name": "stageStartedColumn",
+              "value": "Stage started",
+              "type": "string"
+            },
+            {
+              "id": "d7ffa42a-95d1-44d8-abce-ff64db61c4d4",
+              "name": "ownerColumn",
+              "value": "Account owner",
+              "type": "string"
+            },
+            {
+              "id": "0cf574c1-83c7-4f8a-82be-d7a106e921f8",
+              "name": "clientEmailColumn",
+              "value": "Client email",
+              "type": "string"
+            },
+            {
+              "id": "ad645a9b-9da3-4c9d-aa8e-ce0befe27e21",
+              "name": "lastClientUpdateColumn",
+              "value": "Last client update",
+              "type": "string"
+            },
+            {
+              "id": "af99e6b2-6abb-4e77-9df5-52f755c5caf0",
+              "name": "subitemStatusColumn",
+              "value": "Status",
+              "type": "string"
+            },
+            {
+              "id": "a07feed7-25e3-4b8e-9d38-9bd51aa972f1",
+              "name": "subitemOwnerColumn",
+              "value": "Owner",
+              "type": "string"
+            },
+            {
+              "id": "4ebf35d7-f2d6-49be-bc55-fed490f9ed24",
+              "name": "subitemDueColumn",
+              "value": "Date",
+              "type": "string"
+            },
+            {
+              "id": "13a67b4e-cebc-47d2-ad02-1ac81bd1ce2d",
+              "name": "doneLabel",
+              "value": "Done",
+              "type": "string"
+            },
+            {
+              "id": "21de53eb-052a-465f-bbed-3a0d2b7a32aa",
+              "name": "waitingOnClientLabel",
+              "value": "Waiting on client",
+              "type": "string"
+            },
+            {
+              "id": "97a2cf33-3edf-4c01-afad-485bd8c178a9",
+              "name": "finishedStages",
+              "value": "Live, Cancelled",
+              "type": "string"
+            },
+            {
+              "id": "2f041cae-e90b-4d7a-ba06-1fc51ba20f25",
+              "name": "stageDaysAllowed",
+              "value": "{\"Kickoff\": 2, \"Access and assets\": 5, \"Build\": 10, \"Review\": 4}",
+              "type": "string"
+            },
+            {
+              "id": "deeed89b-150b-46fd-be3e-a7feaa6dee45",
+              "name": "clientUpdateEveryDays",
+              "value": 7,
+              "type": "number"
+            },
+            {
+              "id": "1a20cd2e-c9d3-44ce-b31b-f5dccd8ec597",
+              "name": "slackChannel",
+              "value": "#onboarding",
+              "type": "string"
+            },
+            {
+              "id": "438d201e-14df-437a-9bac-1ba158c9c59f",
+              "name": "companyName",
+              "value": "Your Agency",
+              "type": "string"
+            },
+            {
+              "id": "ecf786cb-95ab-41f5-94b1-a464b491f7e5",
+              "name": "nudgeCountColumn",
+              "value": "Nudge count",
+              "type": "string"
+            },
+            {
+              "id": "1b653c4c-57cd-44d5-99ca-2dd16ed129fa",
+              "name": "lastNudgedColumn",
+              "value": "Last nudged",
+              "type": "string"
+            },
+            {
+              "id": "c9ce7b7c-ec3c-419c-8cfa-ad254e329cf4",
+              "name": "nudgeEveryDays",
+              "value": 1,
+              "type": "number"
+            },
+            {
+              "id": "88a5fd73-cf3b-4c20-aa7e-27ef7b83c198",
+              "name": "escalateAfterNudges",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "473b041a-0b7d-401c-a75f-c80a4f049d47",
+              "name": "managerSlackChannel",
+              "value": "#onboarding-managers",
+              "type": "string"
+            },
+            {
+              "id": "ddf8adc8-fb0c-48c6-a56f-a97aa3ea75af",
+              "name": "maxClientUpdatesPerRun",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "8f2be186-ec1a-46d7-aee6-c7a79cb2f942",
+              "name": "neverMentionWords",
+              "value": "overdue, behind schedule, SLA, delay, delayed, late",
+              "type": "string"
+            },
+            {
+              "id": "2aace18b-45db-4e7d-b1f4-ea929a97f251",
+              "name": "maxUpdateWords",
+              "value": 160,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2fb2ada3-2d04-4a17-a3fd-aac27f46d74d",
+      "name": "Set onboarding config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        880,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.monday.com/v2",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "mondayComApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: 'query { boards(limit: 100) { id name } }', variables: {} }) }}",
+        "options": {}
+      },
+      "id": "5fdf103c-20e5-46d3-8c08-4ec5abfb45a7",
+      "name": "List Monday boards",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        300
+      ],
+      "credentials": {
+        "mondayComApi": {
+          "id": "",
+          "name": "Monday.com account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set onboarding config').first().json;\nconst res = $input.first().json;\nif (res.errors) throw new Error('Monday.com API error: ' + JSON.stringify(res.errors));\nconst boards = (res.data && res.data.boards) || [];\nconst match = boards.find((b) => b.name.trim().toLowerCase() === cfg.boardName.trim().toLowerCase());\nif (!match) throw new Error('No Monday.com board named \"' + cfg.boardName + '\". Boards visible to this credential: ' + boards.map((b) => b.name).join(', ') + '. Change boardName in \"Set onboarding config\".');\nreturn [{ json: { boardId: match.id, boardName: match.name } }];"
+      },
+      "id": "11b4f32e-2d2e-469d-b8b3-a204d141b0e7",
+      "name": "Find onboarding board by name",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.monday.com/v2",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "mondayComApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: 'query ($boardId: [ID!]) { boards(ids: $boardId) { name items_page(limit: 200) { items { id name column_values { id text column { title } } subitems { id name column_values { id text column { title } } } } } } }', variables: { boardId: [$json.boardId] } }) }}",
+        "options": {}
+      },
+      "id": "13b3ab43-f08d-43b8-9b7e-88d5c5a8e796",
+      "name": "Get onboarding items",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1536,
+        300
+      ],
+      "credentials": {
+        "mondayComApi": {
+          "id": "",
+          "name": "Monday.com account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Set onboarding config').first().json;\nconst res = $input.first().json;\nconst boardId = $('Find onboarding board by name').first().json.boardId;\nconst board = res.data && res.data.boards && res.data.boards[0];\nif (!board) throw new Error('Monday.com board not found or no access: ' + JSON.stringify(res.errors || res));\nconst items = board.items_page.items;\nconst norm = (s) => String(s || '').trim().toLowerCase();\nconst colObj = (it, title) => (it.column_values || []).find((c) => c.column && norm(c.column.title) === norm(title));\nconst col = (it, title) => (colObj(it, title) || {}).text || '';\nif (items.length) {\n  for (const t of [cfg.stageColumn, cfg.stageStartedColumn, cfg.ownerColumn, cfg.clientEmailColumn, cfg.lastClientUpdateColumn, cfg.nudgeCountColumn, cfg.lastNudgedColumn]) {\n    if (!colObj(items[0], t)) throw new Error('Column \"' + t + '\" not found on board \"' + board.name + '\". Add it (Nudge count = numbers, Last nudged = date) or rename it in Set onboarding config. Columns: ' + items[0].column_values.map((c) => c.column.title).join(', '));\n  }\n}\nconst colId = (title) => (items.length ? colObj(items[0], title).id : null);\nconst lastUpdateColumnId = colId(cfg.lastClientUpdateColumn);\nconst nudgeCountColumnId = colId(cfg.nudgeCountColumn);\nconst lastNudgedColumnId = colId(cfg.lastNudgedColumn);\nconst allowed = JSON.parse(cfg.stageDaysAllowed);\nconst allowedByName = Object.fromEntries(Object.entries(allowed).map(([k, v]) => [norm(k), v]));\nconst finished = cfg.finishedStages.split(',').map(norm);\nconst todayIso = $now.toISODate();\nconst today = new Date(todayIso);\nconst daysSince = (d) => (d ? Math.floor((today - new Date(d)) / 864e5) : null);\nconst out = [];\nfor (const it of items) {\n  const stage = col(it, cfg.stageColumn);\n  if (!stage || finished.includes(norm(stage))) continue;\n  const owner = col(it, cfg.ownerColumn) || 'Unassigned';\n  const steps = (it.subitems || []).map((s) => ({\n    name: s.name,\n    status: col(s, cfg.subitemStatusColumn),\n    owner: col(s, cfg.subitemOwnerColumn) || owner,\n    due: col(s, cfg.subitemDueColumn),\n  }));\n  const isDone = (s) => norm(s.status) === norm(cfg.doneLabel);\n  const isWaiting = (s) => norm(s.status) === norm(cfg.waitingOnClientLabel);\n  const open = steps.filter((s) => !isDone(s));\n  const waiting = open.filter(isWaiting);\n  const ours = open.filter((s) => !isWaiting(s));\n  const daysInStage = daysSince(col(it, cfg.stageStartedColumn));\n  const limit = allowedByName[norm(stage)] ?? null;\n  const lastUpdate = daysSince(col(it, cfg.lastClientUpdateColumn));\n  const email = col(it, cfg.clientEmailColumn);\n  const overdue = ours.filter((s) => s.due && daysSince(s.due) > 0).map((s) => ({ ...s, days_late: daysSince(s.due) }));\n  const stageLate = limit !== null && daysInStage !== null && daysInStage > limit;\n\n  // Nudge ladder: the state lives on the board (Nudge count, Last nudged), so nothing is nudged twice in a day\n  const nudgeCount = Number(col(it, cfg.nudgeCountColumn)) || 0;\n  const sinceNudge = daysSince(col(it, cfg.lastNudgedColumn));\n  let action = 'none';\n  let next = nudgeCount;\n  if (stageLate || overdue.length > 0) {\n    if (sinceNudge !== null && sinceNudge < Number(cfg.nudgeEveryDays)) {\n      action = 'wait';\n    } else {\n      next = nudgeCount + 1;\n      action = next === Number(cfg.escalateAfterNudges) ? 'escalate' : next === 1 ? 'first' : 'reminder';\n    }\n  } else if (nudgeCount > 0) {\n    action = 'reset';\n    next = 0;\n  }\n  const state = {};\n  if (action === 'first' || action === 'reminder' || action === 'escalate') { state[nudgeCountColumnId] = String(next); state[lastNudgedColumnId] = { date: todayIso }; }\n  if (action === 'reset') state[nudgeCountColumnId] = '0';\n\n  out.push({ json: {\n    item_id: it.id, board_id: boardId, last_update_column_id: lastUpdateColumnId,\n    client: it.name, client_email: email, owner, stage,\n    days_in_stage: daysInStage, days_allowed: limit,\n    stage_late: stageLate,\n    overdue_steps: overdue,\n    done_steps: steps.filter(isDone).map((s) => s.name),\n    next_steps: [...ours].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 4).map((s) => s.name),\n    waiting_on_client: waiting.map((s) => s.name),\n    progress: (steps.length - open.length) + '/' + steps.length,\n    client_update_due: Boolean(email) && (lastUpdate === null || lastUpdate >= Number(cfg.clientUpdateEveryDays)),\n    days_since_update: lastUpdate,\n    nudge_action: action, nudge_count: nudgeCount, next_nudge_count: next,\n    monday_state_values: Object.keys(state).length ? JSON.stringify(state) : '',\n  } });\n}\n// Cap Gemini drafts per run (free-tier rate limits, one approval at a time): the longest-waiting clients go first\nconst cap = Math.max(0, Number(cfg.maxClientUpdatesPerRun) || 0);\nconst due = out.filter((o) => o.json.client_update_due).sort((a, b) => (b.json.days_since_update ?? 9999) - (a.json.days_since_update ?? 9999));\nconst allowedNow = new Set(due.slice(0, cap).map((o) => o.json.item_id));\nfor (const o of out) {\n  o.json.client_update_deferred = o.json.client_update_due && !allowedNow.has(o.json.item_id);\n  o.json.client_update_due = o.json.client_update_due && allowedNow.has(o.json.item_id);\n}\nreturn out;"
+      },
+      "id": "4a2bb2bb-3b39-4b5d-8bb0-df9f161a2d18",
+      "name": "Check stages and checklists",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Nudge owner",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "or",
+                "conditions": [
+                  {
+                    "id": "be73a1aa-adbb-4d63-9faa-c08ff74f0bc1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.nudge_action }}",
+                    "rightValue": "first"
+                  },
+                  {
+                    "id": "5c44d9d5-6d0c-48df-a8c5-add2f85f34b3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.nudge_action }}",
+                    "rightValue": "reminder"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "Escalate",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "a8c72c1c-573c-4fad-919d-da1ae5c41a24",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.nudge_action }}",
+                    "rightValue": "escalate"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "Reset counter",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "87b4d909-b17c-4b1f-bd7c-45d834d28c0d",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.nudge_action }}",
+                    "rightValue": "reset"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No action"
+        }
+      },
+      "id": "6dc0b3fe-d96f-4af2-8a57-dfffd933df42",
+      "name": "Route by nudge action",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One Slack message per person: late stages they own + overdue checklist steps assigned to them (only items that are due a nudge)\nconst byOwner = {};\nconst add = (owner, line) => (byOwner[owner] = byOwner[owner] || []).push(line);\nfor (const { json: c } of $input.all()) {\n  const tag = c.nudge_action === 'reminder' ? ' _(reminder ' + c.next_nudge_count + ')_' : '';\n  if (c.stage_late) add(c.owner, `*${c.client}*${tag}: stage \"${c.stage}\" for ${c.days_in_stage} days (allowed ${c.days_allowed})`);\n  for (const s of c.overdue_steps) {\n    for (const person of s.owner.split(',').map((p) => p.trim())) add(person, `*${c.client}*${tag}: \"${s.name}\" is ${s.days_late} day(s) overdue`);\n  }\n}\nreturn Object.entries(byOwner).map(([owner, lines]) => ({\n  json: { owner, count: lines.length, text: `:hourglass: *Onboarding check for ${owner}* (${lines.length})\\n` + lines.map((l) => `- ${l}`).join('\\n') },\n}));"
+      },
+      "id": "65ae0dbc-ba0f-4a4a-aec1-d621ae35d6a1",
+      "name": "Group nudges by owner",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "897da4da-a37a-46bb-821a-d49d67fdf09c",
+      "name": "Nudge owners in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2480,
+        60
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// One message per client that reached the escalation count. The owner has already been nudged by the earlier steps.\nreturn $input.all().map(({ json: c }, i) => {\n  const lines = [];\n  if (c.stage_late) lines.push(`Stage \"${c.stage}\" for ${c.days_in_stage} days (allowed ${c.days_allowed})`);\n  for (const s of c.overdue_steps) lines.push(`\"${s.name}\" is ${s.days_late} day(s) overdue`);\n  if (c.waiting_on_client.length) lines.push('Waiting on the client: ' + c.waiting_on_client.join('; '));\n  return { json: { ...c, text: `:rotating_light: *Escalation: ${c.client}* has been nudged ${c.next_nudge_count} times and is still late.\\nOwner: ${c.owner}\\n` + lines.map((l) => `- ${l}`).join('\\n') }, pairedItem: { item: i } };\n});"
+      },
+      "id": "6cb3c422-d2c6-42b1-af62-c424fd1e2e94",
+      "name": "Build escalation message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.managerSlackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "bec1ed4c-eac3-4f49-9e7a-f411f3f32bc3",
+      "name": "Escalate to manager channel in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        2480,
+        260
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.monday.com/v2",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "mondayComApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"mutation ($itemId: ID!, $boardId: ID!, $vals: JSON!) { change_multiple_column_values(item_id: $itemId, board_id: $boardId, column_values: $vals) { id } }\", variables: { itemId: $json.item_id, boardId: $json.board_id, vals: $json.monday_state_values } }) }}",
+        "options": {}
+      },
+      "id": "e242aad9-6c77-4d20-a124-ca2eddc6cc35",
+      "name": "Save nudge state on Monday item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2780,
+        260
+      ],
+      "credentials": {
+        "mondayComApi": {
+          "id": "",
+          "name": "Monday.com account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4b101c48-c8b5-4b73-bb88-c6b3ade828dd",
+              "leftValue": "={{ !$json.errors && !$json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "48a5d161-c73d-4d6e-92ad-bc92d158c78a",
+      "name": "Nudge state saved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3020,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *Could not save the nudge state on Monday.* The owner may be nudged again on the next run.\n{{ JSON.stringify($json.errors || $json.error || 'unknown error').slice(0, 300) }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "80a0db6d-fa74-4c1e-a7e2-f6d5edb8b8aa",
+      "name": "Alert Slack: nudge state not saved",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3260,
+        360
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "97b9f89d-08b6-41c3-94f8-f75d47a6a0dc",
+              "leftValue": "={{ $json.client_update_due }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "b628a1c4-6af9-44ff-a94d-918d6bcba61c",
+      "name": "Client update due?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "696b00ed-4a34-4fa4-ae33-4e47f388d106",
+      "name": "Loop over client updates",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2240,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write a short onboarding progress update email from {{ $('Set onboarding config').first().json.companyName }} to the client {{ $json.client }}.\n\nCurrent stage: {{ $json.stage }}\nChecklist progress: {{ $json.progress }} steps done\nDone: {{ $json.done_steps.join('; ') || 'nothing yet' }}\nOur next steps: {{ $json.next_steps.join('; ') || 'none listed' }}\nWaiting on the client: {{ $json.waiting_on_client.join('; ') || 'nothing' }}\n\nRules:\n- Plain, warm and specific. Max 140 words. No internal details such as owners, time limits or delays.\n- If something is waiting on the client, end with a clear, polite request listing exactly those items.\n- Only use the facts above. Do not invent details, meetings or promises. Do not promise dates.\nReturn subject (max 70 characters) and body (plain text, greeting and sign-off with the company name).",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "7deca610-a63f-4b8c-abd9-17e8d984edb8",
+      "name": "Write client update with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        2480,
+        760
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "d3f14d43-bf0f-48d2-9d5c-5d76c1cc73f7",
+      "name": "Gemini model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        980
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"subject\": \"Your onboarding: access step almost done\",\n  \"body\": \"Hi team,\\n\\nQuick update on your onboarding...\\n\\nBest,\\nYour Agency\"\n}"
+      },
+      "id": "487a13b5-77b3-4e87-9d3f-e5ffa3d4d0e2",
+      "name": "Parse client update",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2580,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Checks Gemini's client update before a person sees it: empty text, numbers that are not on the board,\n// words you never want a client to read (delays, owner names), and missing request for what the client owes.\nconst cfg = $('Set onboarding config').first().json;\nconst c = $('Loop over client updates').first().json;\nconst out = $input.first().json.output || {};\nconst clean = (s) => String(s == null ? '' : s).replace(/\\r/g, '').trim();\nconst subject = clean(out.subject).replace(/\\s+/g, ' ').slice(0, 120);\nconst body = clean(out.body);\nconst flags = [];\nif (!subject) flags.push('Gemini returned no subject');\nif (!body) flags.push('Gemini returned no body');\n\nconst norm = (t) => t.replace(/[.,]/g, '');\nconst facts = [c.stage, c.progress, ...c.done_steps, ...c.next_steps, ...c.waiting_on_client].join('\\n');\nconst known = new Set((facts.match(/\\d+(?:[.,]\\d+)*/g) || []).map(norm));\nconst unknown = [...new Set(((subject + '\\n' + body).match(/\\d+(?:[.,]\\d+)*/g) || []).map(norm))].filter((n) => !known.has(n));\nif (unknown.length) flags.push('number or date not on the board: ' + unknown.slice(0, 5).join(', '));\n\nconst lower = (subject + '\\n' + body).toLowerCase();\nconst blocked = String(cfg.neverMentionWords || '').split(',').map((w) => w.trim().toLowerCase()).filter(Boolean);\nfor (const p of String(c.owner || '').split(',').map((s) => s.trim().toLowerCase())) if (p && p !== 'unassigned') blocked.push(p);\nconst esc = (w) => w.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\nconst hits = [...new Set(blocked.filter((w) => new RegExp('(^|[^a-z])' + esc(w) + '([^a-z]|$)').test(lower)))];\nif (hits.length) flags.push('mentions: ' + hits.join(', '));\n\nfor (const item of c.waiting_on_client) {\n  const words = item.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 3);\n  if (words.length && !words.every((w) => lower.includes(w))) flags.push('does not ask for: ' + item);\n}\nconst maxWords = Number(cfg.maxUpdateWords) || 160;\nconst count = body.split(/\\s+/).filter(Boolean).length;\nif (count > maxWords) flags.push('update is ' + count + ' words (limit ' + maxWords + ')');\nif (/\\{\\{|\\}\\}|\\[(?:name|client|company)\\]/i.test(subject + body)) flags.push('contains a placeholder');\n\nconst esc2 = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nreturn [{ json: {\n  item_id: c.item_id, board_id: c.board_id, last_update_column_id: c.last_update_column_id,\n  client: c.client, client_email: c.client_email, stage: c.stage, progress: c.progress,\n  subject, body, needs_review: flags.length > 0, quality_flags: flags, quality_flags_text: flags.join('; '),\n  slack_preview: ':email: *Client update draft for ' + c.client + '* (stage: ' + c.stage + ', progress ' + c.progress + ')\\nTo: ' + (c.client_email || 'no email on the item') + '\\n*Subject:* ' + esc2(subject) + '\\n\\n' + esc2(body),\n} }];"
+      },
+      "id": "6b65faa4-56bf-409a-8e2d-763ae1c8ba9b",
+      "name": "Check client update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c87fd7c4-9a07-4d4a-a9c4-ee19be4ac580",
+              "leftValue": "={{ $json.needs_review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e49d88b7-1cfa-474d-8e62-fe0f7f3ef9ec",
+      "name": "Draft passes checks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3000,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:mag: *Draft held back for {{ $json.client }}*\n*Why:* {{ $json.quality_flags_text }}\n\n*Proposed subject:* {{ $json.subject }}\n```{{ $json.body }}```\n_Nothing was saved on Monday. Check the board facts or write the update yourself. It comes back on the next run._",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "d54ac4b7-13fb-4fec-8db0-10cee8de7a96",
+      "name": "Post held-back draft in Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        3320,
+        620
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "message": "={{ $('Check client update').first().json.slack_preview }}\n\n_Nothing is emailed. Approve saves this text as a note on the Monday item. Skip saves a note that it was skipped. No answer in 6 hours saves nothing, and you are asked again on the next run._",
+        "options": {
+          "limitWaitTime": {
+            "values": {
+              "limitType": "afterTimeInterval",
+              "resumeUnit": "hours",
+              "resumeAmount": 6
+            }
+          },
+          "appendAttribution": false,
+          "responseFormTitle": "Client update review",
+          "messageButtonLabel": "Review update"
+        },
+        "resource": "message",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "operation": "sendAndWait",
+        "defineForm": "fields",
+        "formFields": {
+          "values": [
+            {
+              "fieldType": "dropdown",
+              "fieldLabel": "Decision",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve draft"
+                  },
+                  {
+                    "option": "Skip this update"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldType": "textarea",
+              "fieldLabel": "Edited text",
+              "placeholder": "Optional. Leave empty to save the draft as written."
+            }
+          ]
+        },
+        "responseType": "customForm",
+        "authentication": "oAuth2"
+      },
+      "id": "bd814a53-e3d6-4c7a-808f-b4daa66a243e",
+      "name": "Ask reviewer in Slack: approve or skip update",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        3320,
+        860
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "Approve draft",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "0a7a480f-6abe-4d01-aff7-6fd09e8c5c6c",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Approve draft"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "Skip this update",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "0af2d8b7-fef7-49e6-b2b7-b29d4a874fdb",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.data?.Decision ?? \"\" }}",
+                    "rightValue": "Skip this update"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "No answer"
+        }
+      },
+      "id": "09b735eb-ffbf-4c8f-a3ed-6d77b206d61a",
+      "name": "Route by reviewer decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        3560,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Runs only after a person answered in Slack. Approve (optionally with edited text) or Skip. Both leave a note on the Monday item.\nconst a = $input.first().json.data || {};\nconst c = $('Check client update').first().json;\nconst approved = String(a.Decision || '') === 'Approve draft';\nconst edited = String(a['Edited text'] || '').trim();\nconst text = approved ? (edited || c.body) : '';\nconst esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst html = approved\n  ? '<p><b>Client update approved in Slack (not sent by n8n)</b></p><p>Subject: ' + esc(c.subject) + '</p><p>' + esc(text).replace(/\\n/g, '<br>') + '</p>'\n  : '<p><b>Client update skipped by a reviewer in Slack (nothing sent)</b></p><p>Draft subject was: ' + esc(c.subject) + '</p>';\nreturn [{ json: {\n  item_id: c.item_id, board_id: c.board_id, last_update_column_id: c.last_update_column_id,\n  client: c.client, decision: approved ? 'approved' : 'skipped', edited: approved && Boolean(edited), monday_note: html,\n} }];"
+      },
+      "id": "7d8d2f11-be6f-40e7-9c4c-484bcbd943d8",
+      "name": "Prepare Monday note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3800,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.monday.com/v2",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "mondayComApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: \"mutation ($itemId: ID!, $boardId: ID!, $body: String!, $columnId: String!, $date: String!) { create_update(item_id: $itemId, body: $body) { id } change_simple_column_value(item_id: $itemId, board_id: $boardId, column_id: $columnId, value: $date) { id } }\", variables: { itemId: $json.item_id, boardId: $json.board_id, body: $json.monday_note, columnId: $json.last_update_column_id, date: $now.toISODate() } }) }}",
+        "options": {}
+      },
+      "id": "58ddca29-edad-464d-96f6-fef0cc36cac5",
+      "name": "Write decision to Monday item",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4040,
+        760
+      ],
+      "credentials": {
+        "mondayComApi": {
+          "id": "",
+          "name": "Monday.com account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "274aee9c-4d05-4c5b-87ff-c3ebd678e4e0",
+              "leftValue": "={{ !$json.errors && !$json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "e00ad3fb-79ca-40b6-9ed2-e3cac98dbdad",
+      "name": "Saved to Monday?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4280,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Set onboarding config').first().json.slackChannel.replace(/^#/, '') }}",
+          "mode": "name"
+        },
+        "text": "=:rotating_light: *Client update step failed for {{ $('Loop over client updates').first().json.client }}.*\n{{ JSON.stringify($json.errors || $json.error || 'unknown error').slice(0, 300) }}\nThe client is asked about again on the next run.",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "4bd2cae0-5c30-4a89-8f1e-fc6fcee384e9",
+      "name": "Alert Slack: client update step failed",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        4280,
+        980
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every weekday at 8am": {
+      "main": [
+        [
+          {
+            "node": "Set onboarding config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set onboarding config": {
+      "main": [
+        [
+          {
+            "node": "List Monday boards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List Monday boards": {
+      "main": [
+        [
+          {
+            "node": "Find onboarding board by name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find onboarding board by name": {
+      "main": [
+        [
+          {
+            "node": "Get onboarding items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get onboarding items": {
+      "main": [
+        [
+          {
+            "node": "Check stages and checklists",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check stages and checklists": {
+      "main": [
+        [
+          {
+            "node": "Route by nudge action",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Client update due?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by nudge action": {
+      "main": [
+        [
+          {
+            "node": "Group nudges by owner",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save nudge state on Monday item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build escalation message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Save nudge state on Monday item",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save nudge state on Monday item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Group nudges by owner": {
+      "main": [
+        [
+          {
+            "node": "Nudge owners in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build escalation message": {
+      "main": [
+        [
+          {
+            "node": "Escalate to manager channel in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save nudge state on Monday item": {
+      "main": [
+        [
+          {
+            "node": "Nudge state saved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Nudge state saved?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Alert Slack: nudge state not saved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Client update due?": {
+      "main": [
+        [
+          {
+            "node": "Loop over client updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over client updates": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Write client update with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write client update with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse client update": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write client update with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write client update with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Check client update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Slack: client update step failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check client update": {
+      "main": [
+        [
+          {
+            "node": "Draft passes checks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft passes checks?": {
+      "main": [
+        [
+          {
+            "node": "Ask reviewer in Slack: approve or skip update",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post held-back draft in Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post held-back draft in Slack": {
+      "main": [
+        [
+          {
+            "node": "Loop over client updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask reviewer in Slack: approve or skip update": {
+      "main": [
+        [
+          {
+            "node": "Route by reviewer decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by reviewer decision": {
+      "main": [
+        [
+          {
+            "node": "Prepare Monday note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Monday note",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop over client updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Monday note": {
+      "main": [
+        [
+          {
+            "node": "Write decision to Monday item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write decision to Monday item": {
+      "main": [
+        [
+          {
+            "node": "Saved to Monday?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saved to Monday?": {
+      "main": [
+        [
+          {
+            "node": "Loop over client updates",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Slack: client update step failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Slack: client update step failed": {
+      "main": [
+        [
+          {
+            "node": "Loop over client updates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
