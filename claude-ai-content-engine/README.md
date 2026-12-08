@@ -97,3 +97,7 @@ No screenshots are included (none existed in the source folder).
 ## Files
 
 - `workflow.json` — template (34 working nodes + 6 sticky notes, one Schedule trigger).
+
+## Batch variant
+
+[`batch/`](./batch/) holds a lean manual batch version (Gemini, 10 posts per run, staggered scheduled publish dates). It produced the 10 posts in [ai-content-engine-demo](https://github.com/wayphantomme/ai-content-engine-demo/tree/main/content/posts) on 7 December 2026.

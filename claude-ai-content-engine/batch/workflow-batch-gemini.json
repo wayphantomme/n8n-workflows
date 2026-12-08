@@ -1,0 +1,314 @@
+{
+  "name": "[TEST - Gemini run, not Claude] AI Content Engine - batch 10 posts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Batch 10 posts (manual, one run)\n\nClick **Execute workflow** once. This workflow writes 10 SEO posts in one go and commits each Markdown file to `wayphantomme/ai-content-engine-demo` under `content/posts/`.\n\nWorks on n8n Cloud or self-hosted n8n (some free hosts sleep after idle time). There is no schedule trigger — finish the run while the instance is awake.\n\nEach post is practical AI automation for founders and small-business owners (USD, global audience).",
+        "height": 480,
+        "width": 420
+      },
+      "id": "a1e8c0b2-4f6d-4a91-9c3e-1b7d2e8f0a11",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Credentials and customization\n\n1. **Google Gemini Chat Model** — API key from [Google AI Studio](https://aistudio.google.com) (free tier). After import, select (or create) a **Google Gemini account** credential.\n2. **GitHub** — a fine-grained personal access token with Contents read/write on `wayphantomme/ai-content-engine-demo`. Select (or create) a **GitHub account** credential.\n\n### Customization\nTo use Claude, swap the Google Gemini Chat Model sub-node for an **Anthropic Chat Model**. The chain, parser, Markdown builder and GitHub commit stay the same. Update the `model` frontmatter field in **Build Markdown file** to the Claude model name.",
+        "height": 520,
+        "width": 520
+      },
+      "id": "b2f9d1c3-5e7e-4b02-8d4f-2c8e3f9a1b22",
+      "name": "Sticky Note - Credentials",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Scheduled dates, not run dates\n\n`date` in each Markdown file is a **scheduled publish date** — one per day from 8–17 Dec 2026, each at a different hour in WITA (UTC+8). It is not the time this workflow ran.\n\n`generated` is the batch run timestamp (`$now`). Treat these as a content calendar, not a backdated history.",
+        "height": 400,
+        "width": 440
+      },
+      "id": "c3a0e2d4-6f8f-4c13-9e50-3d9f4a0b2c33",
+      "name": "Sticky Note - Dates",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1240,
+        -140
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "d4b1f3e5-7090-4d24-af61-4e0a5b1c3d44",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Plans 10 founder-focused AI automation posts with unique slugs\n// and scheduled publish dates (WITA / UTC+8). generatedAt is the batch run time.\nconst generatedAt = $now.toISO();\n\nconst topics = [\n  {\n    topic: 'Turn missed leads into booked calls with an automated follow-up sequence',\n    category: 'Lead generation',\n    keywords: 'lead follow-up automation, missed lead recovery, sales follow-up sequence',\n    slug: 'automated-lead-follow-up-for-founders',\n    publishDate: '2026-12-08T09:17:00+08:00',\n  },\n  {\n    topic: 'Turn meeting notes into assigned tasks without a dedicated assistant',\n    category: 'Operations',\n    keywords: 'meeting notes to tasks, AI meeting summary, task extraction',\n    slug: 'meeting-notes-to-tasks-automation',\n    publishDate: '2026-12-09T14:42:00+08:00',\n  },\n  {\n    topic: 'A simple client onboarding workflow that starts the moment a contract is signed',\n    category: 'Client operations',\n    keywords: 'client onboarding automation, new client checklist, welcome workflow',\n    slug: 'automated-client-onboarding-for-small-business',\n    publishDate: '2026-12-10T19:05:00+08:00',\n  },\n  {\n    topic: 'Stop chasing invoices: polite payment reminders that run themselves',\n    category: 'Finance',\n    keywords: 'invoice reminder automation, late payment follow-up, accounts receivable',\n    slug: 'automated-invoice-reminders-for-small-business',\n    publishDate: '2026-12-11T07:33:00+08:00',\n  },\n  {\n    topic: 'Triage support inboxes so urgent customer issues surface first',\n    category: 'Customer support',\n    keywords: 'support triage automation, help desk inbox, customer issue routing',\n    slug: 'ai-support-triage-for-small-teams',\n    publishDate: '2026-12-12T11:28:00+08:00',\n  },\n  {\n    topic: 'Build a weekly business report from the tools you already use',\n    category: 'Reporting',\n    keywords: 'weekly reporting automation, founder dashboard, status report',\n    slug: 'automated-weekly-reporting-for-founders',\n    publishDate: '2026-12-13T16:51:00+08:00',\n  },\n  {\n    topic: 'Draft client proposals faster without recycling the wrong case study',\n    category: 'Sales',\n    keywords: 'proposal drafting automation, sales proposal template, RFP response',\n    slug: 'ai-proposal-drafting-for-founders',\n    publishDate: '2026-12-14T08:09:00+08:00',\n  },\n  {\n    topic: 'Keep your CRM clean: a weekly hygiene routine for contacts, deals and stale records',\n    category: 'CRM',\n    keywords: 'CRM hygiene, duplicate contacts, stale deal cleanup',\n    slug: 'crm-hygiene-routine-for-small-business',\n    publishDate: '2026-12-15T13:36:00+08:00',\n  },\n  {\n    topic: 'Repurpose one long article into a week of social posts, emails and short clips',\n    category: 'Content marketing',\n    keywords: 'content repurposing, one-to-many content, social posts from blog',\n    slug: 'content-repurposing-workflow-for-founders',\n    publishDate: '2026-12-16T18:14:00+08:00',\n  },\n  {\n    topic: 'Build a hiring pipeline that screens applications and books first-round calls',\n    category: 'Hiring',\n    keywords: 'hiring pipeline automation, applicant screening, interview scheduling',\n    slug: 'automated-hiring-pipeline-for-small-teams',\n    publishDate: '2026-12-17T10:47:00+08:00',\n  },\n];\n\nreturn topics.map((t) => ({ json: { ...t, generatedAt } }));\n"
+      },
+      "id": "e5c2a4f6-81a1-4e35-b072-5f1b6c2d4e55",
+      "name": "Batch plan: 10 topics with scheduled dates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You write practical SEO articles for founders and small business owners (global audience, prices and examples in USD).\n\nWrite one original, useful article.\nCategory: {{ $json.category }}\nTopic: {{ $json.topic }}\nKeywords to use naturally: {{ $json.keywords }}\n\nRules:\n- bodyMarkdown must be 700-1000 words.\n- bodyMarkdown: no H1 (the title is added separately); at least 3 sections with ## headings; ### where useful; short paragraphs; lists where they help.\n- description: 120-160 characters, maximum 160.\n- title under 70 characters, no trailing period.\n- tags: 3-6 short tags as an array of strings.\n- Never invent statistics, percentages, studies, surveys, or fake quotes.\n- Do not make specific claims about named companies, products, or case-study results. Stay qualitative and general.\n- Do not mention that you are an AI model.\n- Write in clear, direct English for a global founder audience.\n",
+        "hasOutputParser": true,
+        "batching": {
+          "batchSize": 1,
+          "delayBetweenBatches": 8000
+        }
+      },
+      "id": "f6d3b5a7-92b2-4f46-c183-6a2c7d3e5f66",
+      "name": "Write SEO article with Gemini",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        620,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.7,
+          "maxOutputTokens": 6000
+        }
+      },
+      "id": "a7e4c6b8-03c3-4057-d294-7b3d8e4f6077",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        540,
+        640
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"title\": \"How founders can automate lead follow-up without sounding robotic\",\n  \"description\": \"A practical way for small teams to follow up with new leads on time, using simple automation and a short review step.\",\n  \"tags\": [\n    \"lead follow-up\",\n    \"automation\",\n    \"sales\"\n  ],\n  \"bodyMarkdown\": \"Intro paragraph...\\n\\n## Why follow-up falls behind\\n...\\n\\n## A simple sequence that works\\n...\\n\\n## Review without extra meetings\\n...\"\n}"
+      },
+      "id": "b8f5d7c9-14d4-4168-e305-8c4e9f507188",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        760,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Builds one Markdown file per article. Pairs the LLM output with the\n// matching plan item (slug, scheduled publishDate, generatedAt).\nconst planNode = 'Batch plan: 10 topics with scheduled dates';\n\nlet plan;\ntry {\n  plan = $(planNode).item.json;\n} catch (e) {\n  const items = $(planNode).all();\n  const idx = typeof $itemIndex === 'number' ? $itemIndex : 0;\n  plan = (items[idx] || items[0]).json;\n}\n\nconst raw = $input.item.json || {};\nconst art = (raw.bodyMarkdown || raw.title) ? raw : (raw.output || raw);\n\nconst q = (v) => JSON.stringify(String(v == null ? '' : v));\nconst tags = Array.isArray(art.tags)\n  ? art.tags\n  : String(art.tags || '').split(',').map((s) => s.trim()).filter(Boolean);\n\nconst title = art.title || plan.topic;\nconst description = art.description || '';\nconst body = String(art.bodyMarkdown || '').trim();\nconst slug = plan.slug;\nconst publishDate = plan.publishDate;\nconst generatedAt = plan.generatedAt;\n\nconst fm = [\n  '---',\n  'title: ' + q(title),\n  'description: ' + q(description),\n  'date: ' + q(publishDate),\n  'generated: ' + q(generatedAt),\n  'tags: [' + tags.map(q).join(', ') + ']',\n  'author: ' + q('Wayan Phantom Megaditha'),\n  'model: ' + q('gemini-3.5-flash-lite'),\n  'draft: false',\n  '---',\n  '',\n];\n\nconst content = fm.join('\\n') + body + '\\n';\nconst fileName = 'content/posts/' + slug + '.md';\nconst commitMessage = 'Add post: ' + title + ' (scheduled ' + publishDate + ')';\n\nreturn {\n  json: {\n    fileName,\n    content,\n    commitMessage,\n    slug,\n    publishDate,\n    generatedAt,\n    title,\n  },\n};\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "c9a6e8d0-25e5-4279-f416-9d5f0a618299",
+      "name": "Build Markdown file",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1020,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "create",
+        "owner": {
+          "__rl": true,
+          "value": "wayphantomme",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "ai-content-engine-demo",
+          "mode": "name"
+        },
+        "filePath": "={{ $json.fileName }}",
+        "fileContent": "={{ $json.content }}",
+        "commitMessage": "={{ $json.commitMessage }}",
+        "additionalParameters": {
+          "branch": {
+            "branch": "main"
+          }
+        }
+      },
+      "id": "d0b7f9e1-36f6-438a-a527-0e6a1b7293aa",
+      "name": "Commit Markdown post to GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        400
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e1c8a0f2-4707-449b-b638-1f7b2c83a4bb",
+              "name": "slug",
+              "value": "={{ $('Build Markdown file').item.json.slug }}",
+              "type": "string"
+            },
+            {
+              "id": "f2d9b1a3-5818-45ac-c749-2a8c3d94b5cc",
+              "name": "date",
+              "value": "={{ $('Build Markdown file').item.json.publishDate }}",
+              "type": "string"
+            },
+            {
+              "id": "a3e0c2b4-6929-46bd-d850-3b9d4e05c6dd",
+              "name": "sha",
+              "value": "={{ $json.commit?.sha || $json.content?.sha || $json.sha || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "b4f1d3c5-7a3a-47ce-e961-4c0e5f16d7ee",
+              "name": "html_url",
+              "value": "={{ $json.content?.html_url || $json.commit?.html_url || $json.html_url || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "c5a2e4d6-8b4b-48df-fa72-5d1f6a27e8ff",
+      "name": "Done",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1580,
+        400
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Batch plan: 10 topics with scheduled dates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch plan: 10 topics with scheduled dates": {
+      "main": [
+        [
+          {
+            "node": "Write SEO article with Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write SEO article with Gemini",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write SEO article with Gemini",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write SEO article with Gemini": {
+      "main": [
+        [
+          {
+            "node": "Build Markdown file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Markdown file": {
+      "main": [
+        [
+          {
+            "node": "Commit Markdown post to GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Commit Markdown post to GitHub": {
+      "main": [
+        [
+          {
+            "node": "Done",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Makassar"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
