@@ -1,0 +1,441 @@
+{
+  "meta": {
+    "builderVariant": "mcp",
+    "aiBuilderAssisted": true,
+    "templateCredsSetupCompleted": false
+  },
+  "name": "Simple AI Agent Caption for Comment Automation [Healthy Smoothie Bowl]",
+  "nodes": [
+    {
+      "id": "ac6e08d7-7133-43ee-8c73-b8aa02e1197c",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [-320, 272],
+      "parameters": {},
+      "typeVersion": 1
+    },
+    {
+      "id": "de13a48a-ccaf-4bb7-adde-b277343f04d6",
+      "name": "Set Niche & Keywords",
+      "type": "n8n-nodes-base.set",
+      "position": [-80, 272],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "niche",
+              "name": "niche",
+              "type": "string",
+              "value": "Healthy smoothies & bowls"
+            },
+            {
+              "id": "keywords",
+              "name": "keywords",
+              "type": "string",
+              "value": "smoothie, bowl, health, healthy, protein"
+            },
+            {
+              "id": "captionCount",
+              "name": "captionCount",
+              "type": "number",
+              "value": 5
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "ae83c96b-2d30-4885-a5cd-db3411b44161",
+      "name": "Generate DM Captions",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "onError": "continueErrorOutput",
+      "position": [192, 272],
+      "parameters": {
+        "text": "=Generate {{ $json.captionCount }} auto-DM comment captions for the niche: {{ $json.niche }}.\nUse these keywords as inspiration: {{ $json.keywords }}.",
+        "options": {
+          "systemMessage": "You write short \"comment-to-DM\" captions for Instagram automation (auto-DM bots).\n\nRules for every caption:\n- Tell the reader to comment ONE specific keyword to receive something by DM.\n- Wrap the keyword in single quotes, e.g. 'smoothie'.\n- Keep it under 20 words, playful and motivating.\n- Add exactly one relevant emoji at the end.\n- Use a different keyword for each caption where possible.\n- Output ONLY the caption text and its keyword. No explanations, no numbering, no hashtags.\n\nExamples of the style to match:\n- \"Comment 'healthy' and I'll DM you our secret menu 🥗\"\n- \"Drop 'gym' if you want high-protein smoothies 💪\""
+        },
+        "promptType": "define",
+        "hasOutputParser": true
+      },
+      "typeVersion": 3.1
+    },
+    {
+      "id": "c13aab51-5aeb-459c-a90b-d1128e62e343",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "position": [192, 480],
+      "parameters": {
+        "options": {
+          "temperature": 0.7
+        },
+        "modelName": "models/gemini-3.1-flash-lite"
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "01323538-b146-4c2b-956c-a81db3bf2292",
+      "name": "Structured Output Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "position": [352, 480],
+      "parameters": {
+        "jsonSchemaExample": "{\"captions\":[{\"keyword\":\"smoothie\",\"caption\":\"Comment 'smoothie' and I'll DM you our secret menu 🥗\"},{\"keyword\":\"gym\",\"caption\":\"Drop 'gym' if you want high-protein smoothies 💪\"}]}"
+      },
+      "typeVersion": 1.3
+    },
+    {
+      "id": "d94d5562-d504-4a28-9695-bcfb069c175a",
+      "name": "Split Out Captions",
+      "type": "n8n-nodes-base.splitOut",
+      "position": [912, 256],
+      "parameters": {
+        "options": {
+          "destinationFieldName": "captionItem"
+        },
+        "fieldToSplitOut": "output.captions"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "1de726d4-d3d4-4c2c-9530-f9f4db300b2b",
+      "name": "Format Row for Sheet",
+      "type": "n8n-nodes-base.set",
+      "position": [1120, 256],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "keyword",
+              "name": "Keyword",
+              "type": "string",
+              "value": "={{ $json.captionItem.keyword }}"
+            },
+            {
+              "id": "caption",
+              "name": "Caption",
+              "type": "string",
+              "value": "={{ $json.captionItem.caption }}"
+            },
+            {
+              "id": "niche",
+              "name": "Niche",
+              "type": "string",
+              "value": "={{ $('Set Niche & Keywords').item.json.niche }}"
+            },
+            {
+              "id": "generatedAt",
+              "name": "GeneratedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "ec6ef953-b244-4b57-b57f-1d8afc326675",
+      "name": "Save Caption to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "onError": "continueErrorOutput",
+      "position": [1328, 256],
+      "parameters": {
+        "columns": {
+          "value": {},
+          "schema": [],
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "operation": "append",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet1"
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "typeVersion": 4.7
+    },
+    {
+      "id": "3829f14e-b34c-4c78-a6f4-0dac5f9c0f58",
+      "name": "Format Error Log",
+      "type": "n8n-nodes-base.set",
+      "position": [1056, 704],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "keyword",
+              "name": "Keyword",
+              "type": "string",
+              "value": "={{ $json.Keyword ?? $json.captionItem?.keyword ?? \"\" }}"
+            },
+            {
+              "id": "caption",
+              "name": "Caption",
+              "type": "string",
+              "value": "={{ $json.Caption ?? $json.captionItem?.caption ?? \"\" }}"
+            },
+            {
+              "id": "errorMessage",
+              "name": "ErrorMessage",
+              "type": "string",
+              "value": "={{ $json.error?.message ?? $json.message ?? \"Unknown error\" }}"
+            },
+            {
+              "id": "failedAt",
+              "name": "FailedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "status",
+              "name": "Status",
+              "type": "string",
+              "value": "Error"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "671ccdbc-f6ab-4418-a095-7230322ce201",
+      "name": "Log Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "position": [1344, 704],
+      "parameters": {
+        "columns": {
+          "value": {},
+          "schema": [],
+          "mappingMode": "autoMapInputData",
+          "matchingColumns": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {},
+        "operation": "append",
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Sheet2"
+        },
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_SHEET_ID"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "typeVersion": 4.7
+    },
+    {
+      "id": "b368fa2f-404b-4d4e-ac19-c66085540c21",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-1008, 32],
+      "parameters": {
+        "color": 5,
+        "width": 620,
+        "height": 744,
+        "content": "## 📸 Auto-DM Caption Generator (Healthy Smoothie & Bowl niche)\n\nGenerates short \"comment-to-DM\" captions with **Gemini 3.1 Flash Lite**, then saves each one as a row in Google Sheets so you can plug them into your Instagram auto-DM tool (e.g. ManyChat, Sendible).\n\n### How it works\n1. Click **Start** to run manually.\n2. The AI Agent asks Gemini to write captions like *\"Comment 'smoothie' and I'll DM you our secret menu 🥗\"*.\n3. Each caption is split into its own row and appended to your spreadsheet.\n4. If Gemini or Google Sheets fails, the error is logged to a separate sheet instead of crashing the run.\n\n### Setup\n- Add your **Google Gemini (PaLM API)** credential.\n- Add your **Google Sheets** credential and pick your spreadsheet + sheet(s) in the two Google Sheets nodes (create a second tab named \"Errors\" for the error log).\n- Edit the **Set Niche & Keywords** node to change the niche, keywords, or how many captions to generate.\n\n### Customization\n- Tweak the system message on the AI Agent to change tone or add hashtags."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "6d889f16-96d6-47c7-a1bd-76622064b156",
+      "name": "Section - Input",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-160, 48],
+      "parameters": {
+        "color": 2,
+        "width": 268,
+        "height": 584,
+        "content": "## 1️⃣ Input & Config\nSet the niche, keywords, and how many captions to generate."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "daeff052-14f8-4e0c-8c9c-0dcca2e8193b",
+      "name": "Section - AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [144, 48],
+      "parameters": {
+        "color": 2,
+        "width": 460,
+        "height": 580,
+        "content": "## 2️⃣ AI Caption Generation\nGemini 3.1 Flash Lite + structured output = clean JSON captions."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "50b16b52-70bb-4e34-be7e-c54ee739e63e",
+      "name": "Section - Save",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [816, 48],
+      "parameters": {
+        "color": 2,
+        "width": 772,
+        "height": 376,
+        "content": "## 3️⃣ Save to Sheet\nEach caption becomes its own row."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "4758f618-47a4-4471-8931-25f0328d10df",
+      "name": "Section - Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [816, 512],
+      "parameters": {
+        "color": 2,
+        "width": 776,
+        "height": 392,
+        "content": "## 4️⃣ Error Handling\nAny failure here is logged to a separate \"Errors\" sheet instead of stopping the workflow."
+      },
+      "typeVersion": 1
+    }
+  ],
+  "active": false,
+  "settings": {
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Set Niche & Keywords",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Log": {
+      "main": [
+        [
+          {
+            "node": "Log Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out Captions": {
+      "main": [
+        [
+          {
+            "node": "Format Row for Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Row for Sheet": {
+      "main": [
+        [
+          {
+            "node": "Save Caption to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate DM Captions": {
+      "main": [
+        [
+          {
+            "node": "Split Out Captions",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Niche & Keywords": {
+      "main": [
+        [
+          {
+            "node": "Generate DM Captions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Caption to Sheet": {
+      "main": [
+        null,
+        [
+          {
+            "node": "Format Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate DM Captions",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate DM Captions",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

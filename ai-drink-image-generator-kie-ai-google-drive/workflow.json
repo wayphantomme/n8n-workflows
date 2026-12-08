@@ -1,0 +1,451 @@
+{
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "name": "Drink Image Generator - Single Image",
+  "nodes": [
+    {
+      "id": "1349d407-380a-4b79-bc07-dd320594e96d",
+      "name": "Start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [
+        2368,
+        656
+      ],
+      "parameters": {},
+      "typeVersion": 1
+    },
+    {
+      "id": "51eebc62-d287-4b13-975d-1d7d309d97cd",
+      "name": "Set Prompt",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        2608,
+        656
+      ],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-prompt",
+              "name": "final_prompt",
+              "type": "string",
+              "value": "A Starbucks Caramel Frappuccino cup levitating in mid-air, surrounded by swirling golden caramel water ribbons and splashing droplets, whipped cream on top with thick caramel drizzle, rich golden brown liquid, condensation on the cup, dynamic motion blur, hyperrealistic, cinematic lighting, dark studio background, 8K ultra detail, professional beverage photography style"
+            },
+            {
+              "id": "assign-filename",
+              "name": "file_name",
+              "type": "string",
+              "value": "=drink_design_{{ $now.format('yyyyMMdd_HHmmss') }}.png"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "bb520a9f-f614-4579-8d8a-fc471aa3a6bd",
+      "name": "Kie AI Generate Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2832,
+        656
+      ],
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/gpt4o-image/generate",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        },
+        "jsonBody": "={\n  \"prompt\": \"{{ $json.final_prompt }}\",\n  \"size\": \"1:1\",\n  \"isEnhance\": false\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "Bearer Auth account 3"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "6a1494b8-688f-4b13-894c-72892cb3c27b",
+      "name": "Extract Task ID",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        3056,
+        656
+      ],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-task-id",
+              "name": "task_id",
+              "type": "string",
+              "value": "={{ $json.data.taskId }}"
+            },
+            {
+              "id": "assign-fn",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $('Set Prompt').item.json.file_name }}"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "a4671ccd-c2fd-4d80-b050-22bde48f8228",
+      "name": "Wait 40s",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        3264,
+        656
+      ],
+      "webhookId": "wait-drink-loop",
+      "parameters": {
+        "amount": 40
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "ceb993aa-9ccb-4e92-8893-6d4a4ffe9f31",
+      "name": "Check Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3488,
+        656
+      ],
+      "parameters": {
+        "url": "=https://api.kie.ai/api/v1/gpt4o-image/record-info?taskId={{ $json.task_id }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "Bearer Auth account 3"
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "ec304ddc-2161-476c-8fa9-fe07a56443c7",
+      "name": "Extract Status",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        3712,
+        656
+      ],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ $json.data.status }}"
+            },
+            {
+              "id": "assign-task-loop",
+              "name": "task_id",
+              "type": "string",
+              "value": "={{ $json.data.taskId }}"
+            },
+            {
+              "id": "assign-image-url",
+              "name": "image_url",
+              "type": "string",
+              "value": "={{ $json.data.response.resultUrls[0] ?? '' }}"
+            },
+            {
+              "id": "assign-fn-loop",
+              "name": "file_name",
+              "type": "string",
+              "value": "={{ $('Extract Task ID').item.json.file_name }}"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "cc5ba566-ad36-4778-ae32-9ef0c98907d2",
+      "name": "Is Done?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        3952,
+        656
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-success",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "SUCCESS"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "1724fc1c-1085-47a4-b6d1-94bd724b6fd6",
+      "name": "Download Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        4256,
+        640
+      ],
+      "parameters": {
+        "url": "={{ $json.image_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "typeVersion": 4.2
+    },
+    {
+      "id": "5a181286-08f2-42da-8914-9cc44929ffaa",
+      "name": "Upload to Google Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [
+        4432,
+        640
+      ],
+      "parameters": {
+        "name": "={{ $('Extract Status').item.json.file_name }}",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive",
+          "cachedResultName": "My Drive"
+        },
+        "options": {},
+        "folderId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "YOUR_GOOGLE_DRIVE_FOLDER_ID"
+        }
+      },
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "",
+          "name": "Google Drive account"
+        }
+      },
+      "typeVersion": 3
+    },
+    {
+      "id": "982405c8-9bbe-4e67-89be-729547247a8c",
+      "name": "Sticky Note — How To Use",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1904,
+        464
+      ],
+      "parameters": {
+        "color": 5,
+        "width": 400,
+        "height": 956,
+        "content": "## AI Drink Image Generator\n\nThis automation generates a **drink product image using AI** and automatically **saves the result to Google Drive**.\n\nUseful for:\n\n* product mockups\n* drink marketing visuals\n* social media content\n* beverage product photography\n\n---\n\n## HOW TO USE\n\n1. Edit the prompt in **Set Prompt → `final_prompt`**\n2. Click **Execute Workflow**\n3. Wait ~40–80 seconds\n4. Check the generated image in **Google Drive**\n\n---\n\n## SETUP REQUIRED\n\n**Kie AI API Key**\n[https://kie.ai/](https://kie.ai/)\n\n**Google Drive OAuth Credential**\n[https://developers.google.com/drive/api/quickstart](https://developers.google.com/drive/api/quickstart)\n\nSelect your **Google Drive folder** in the `Upload to Google Drive` node.\n\n**Kie AI Image API**\n[https://docs.kie.ai/](https://docs.kie.ai/)\n\n## SUPPORT ME\n\n**Wayan Phantom**\nhttps://n8n.io/creators/wayphantomme"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "e65b15dd-e41a-4311-b872-6e217ffd609d",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2544,
+        496
+      ],
+      "parameters": {
+        "width": 208,
+        "height": 432,
+        "content": "## 1. Edit Prompt\n\nEdit your prompt here."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "5782fd77-00ab-41b7-8d24-58ff78e80323",
+      "name": "Sticky Note1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2800,
+        496
+      ],
+      "parameters": {
+        "width": 1072,
+        "height": 432,
+        "content": "## 2. Generate Image"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "1c3baffe-c77d-4524-9b89-907abf09becf",
+      "name": "Sticky Note2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        4176,
+        496
+      ],
+      "parameters": {
+        "width": 464,
+        "height": 432,
+        "content": "## 3. Download and Save Image"
+      },
+      "typeVersion": 1
+    }
+  ],
+  "active": false,
+  "settings": {
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Start": {
+      "main": [
+        [
+          {
+            "node": "Set Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Done?": {
+      "main": [
+        [
+          {
+            "node": "Download Image",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 40s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 40s": {
+      "main": [
+        [
+          {
+            "node": "Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Prompt": {
+      "main": [
+        [
+          {
+            "node": "Kie AI Generate Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status": {
+      "main": [
+        [
+          {
+            "node": "Extract Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Image": {
+      "main": [
+        [
+          {
+            "node": "Upload to Google Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Status": {
+      "main": [
+        [
+          {
+            "node": "Is Done?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Task ID": {
+      "main": [
+        [
+          {
+            "node": "Wait 40s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kie AI Generate Image": {
+      "main": [
+        [
+          {
+            "node": "Extract Task ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

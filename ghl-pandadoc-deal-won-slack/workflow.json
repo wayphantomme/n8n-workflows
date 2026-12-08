@@ -1,0 +1,519 @@
+{
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "name": "Update GoHighLevel deals and notify Slack when PandaDoc documents are signed",
+  "nodes": [
+    {
+      "id": "c43dec07-0699-4955-99fb-f06ee6fbc741",
+      "name": "Sticky Note - Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -768,
+        -16
+      ],
+      "parameters": {
+        "width": 640,
+        "height": 1112,
+        "content": "## Update GoHighLevel deals and notify Slack when PandaDoc documents are signed\n\nWhen a PandaDoc document is completed, this workflow finds the signer in GoHighLevel by email, tags the contact, stores document details in custom fields, moves the deal to Closed Won, and posts a deal-won message to Slack. If no contact matches, Slack gets a warning.\n\n### How it works\n1. PandaDoc sends a webhook on every document state change; the workflow replies 200 OK\n2. The Workflow Configuration node holds your GHL location, pipeline, Closed Won stage, and Slack channel\n3. A Code node extracts the signer, document name, deal value, and signing time\n4. An IF node continues only when status is `document.completed`\n5. GHL is searched for a contact matching the signer's email, and the match is double-checked\n6. If found, the contact gets deal-won tags, custom fields, and the opportunity is upserted as won\n7. Slack receives a deal-won message with the value and a contact link\n\n### Setup\n1. In PandaDoc, add a webhook (Settings > Integrations > Webhooks) with this workflow's production URL, subscribed to Document state changed\n2. Create an HTTP Header Auth credential for GoHighLevel and assign it to all four GHL nodes\n3. In GoHighLevel, create custom fields with keys `pandadoc_document_id`, `pandadoc_signed_at`, and `pandadoc_deal_value`\n4. Fill in the Workflow Configuration node with your IDs and Slack channel ID\n5. Connect a Slack OAuth2 credential, then activate\n\n### Customization\n- Add a Gemini node for a personalized win summary\n- Trigger a GHL automation or nurture sequence after the update\n\n### Notes\nPipeline and stage IDs come from GET /opportunities/pipelines. Deal value is read from the PandaDoc grand total, then from fields or tokens containing \"deal\", \"value\", or \"amount\". If several recipients sign, the first Signer is used."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "72a2f80f-34a4-4e6d-8c9d-3f11f9246d6c",
+      "name": "Sticky Note - Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        -16
+      ],
+      "parameters": {
+        "color": 7,
+        "width": 1100,
+        "height": 608,
+        "content": "## 1. Receive, configure and filter\n\nPandaDoc posts here on every document state change. The workflow replies 200 OK right away, loads your settings, extracts the signer and deal data, and continues only for completed documents."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "adc79cfa-c9b6-4bec-8a11-14db45a354bf",
+      "name": "Sticky Note - Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1072,
+        -16
+      ],
+      "parameters": {
+        "color": 7,
+        "width": 480,
+        "height": 608,
+        "content": "## 2. Find the GHL contact\n\nSearches GoHighLevel for a contact with the signer's email and double-checks that the returned email matches. No match leads to a Slack warning."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "5afa77e6-bb18-42cc-ba30-ec56bf4eb5f6",
+      "name": "Sticky Note - Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1568,
+        -16
+      ],
+      "parameters": {
+        "color": 7,
+        "width": 900,
+        "height": 608,
+        "content": "## 3. Update GHL and notify the team\n\nAdds deal-won tags, stores the PandaDoc details in custom fields, upserts the opportunity as won in your Closed Won stage, then posts the deal-won message to Slack."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "84f46153-b179-4941-b858-c72239c4cbc5",
+      "name": "Receive PandaDoc Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {
+        "path": "pandadoc-document-signed",
+        "options": {},
+        "httpMethod": "POST",
+        "responseMode": "responseNode"
+      },
+      "typeVersion": 2.1
+    },
+    {
+      "id": "779bed2e-0729-423c-975a-6d1a4b51238b",
+      "name": "Respond to PandaDoc",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [
+        224,
+        192
+      ],
+      "parameters": {
+        "options": {},
+        "respondWith": "text",
+        "responseBody": "OK"
+      },
+      "typeVersion": 1.5
+    },
+    {
+      "id": "77ff77c9-f6a4-4007-8553-18f23540eb32",
+      "name": "Workflow Configuration",
+      "type": "n8n-nodes-base.set",
+      "position": [
+        448,
+        192
+      ],
+      "parameters": {
+        "options": {},
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9d09563f-719e-4982-80fd-235af7dff0cf",
+              "name": "ghlLocationId",
+              "type": "string",
+              "value": "YOUR_GHL_LOCATION_ID"
+            },
+            {
+              "id": "f94d025b-4d7b-406f-b471-f89d579cdc8c",
+              "name": "ghlPipelineId",
+              "type": "string",
+              "value": "YOUR_GHL_PIPELINE_ID"
+            },
+            {
+              "id": "fe422a46-3d8c-40f6-9caf-5939d3044c53",
+              "name": "ghlStageIdWon",
+              "type": "string",
+              "value": "YOUR_GHL_STAGE_ID_CLOSED_WON"
+            },
+            {
+              "id": "e98d08bd-1382-43b3-a0fd-628129e793a8",
+              "name": "slackChannelId",
+              "type": "string",
+              "value": "YOUR_SLACK_CHANNEL_ID"
+            }
+          ]
+        }
+      },
+      "typeVersion": 3.4
+    },
+    {
+      "id": "764b9f8d-6f17-406d-b3e4-8add6d494e60",
+      "name": "Extract Document Data",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        672,
+        192
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const raw = $json.body !== undefined ? $json.body : $json;\nconst evt = Array.isArray(raw) ? raw[0] : raw;\nconst data = evt && evt.data ? evt.data : (evt || {});\n\nconst documentId = data.id || '';\nconst documentName = data.name || 'Unknown Document';\nconst documentStatus = data.status || '';\n\n// First recipient with the role \"Signer\", or the first recipient\nconst recipients = Array.isArray(data.recipients) ? data.recipients : [];\nconst signer = recipients.find(function (r) { return r.role === 'Signer'; }) || recipients[0] || {};\nconst signerEmail = String(signer.email || '').trim();\nconst signerName = [signer.first_name || '', signer.last_name || ''].filter(Boolean).join(' ') || 'Unknown';\nconst signedAt = data.date_completed || signer.completed_at || data.date_modified || data.updated_at || new Date().toISOString();\n\n// Deal value: grand total first, then fields, then tokens\nconst fields = Array.isArray(data.fields) ? data.fields : [];\nconst tokens = Array.isArray(data.tokens) ? data.tokens : [];\n\nfunction findByName(list, words) {\n  for (const word of words) {\n    const hit = list.find(function (x) { return x.name && x.name.toLowerCase().includes(word) && x.value; });\n    if (hit) return String(hit.value);\n  }\n  return '';\n}\n\nconst grandTotal = data.grand_total && data.grand_total.amount ? String(data.grand_total.amount) : '';\nconst dealValue = grandTotal || findByName(fields, ['deal', 'value', 'amount']) || findByName(tokens, ['value', 'amount']) || 'Not specified';\nconst dealValueNumber = parseFloat(String(dealValue).replace(/[^0-9.]/g, '')) || 0;\n\n// Client company from tokens\nconst companyHit = tokens.find(function (t) {\n  return t.name && (t.name.toLowerCase().includes('company') || t.name.toLowerCase().includes('client')) && t.value;\n});\nconst clientCompany = companyHit ? String(companyHit.value) : '';\n\nreturn {\n  json: {\n    document_id: documentId,\n    document_name: documentName,\n    document_status: documentStatus,\n    signer_email: signerEmail,\n    signer_name: signerName,\n    signed_at: signedAt,\n    deal_value: dealValue,\n    deal_value_number: dealValueNumber,\n    client_company: clientCompany\n  }\n};"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "106d180a-ba87-439f-860d-c82dc0c55c51",
+      "name": "Check Document Completed",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        896,
+        192
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 1,
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "d5ff89ed-dcde-45b6-9579-a590c322594d",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              },
+              "leftValue": "={{ $json.document_status }}",
+              "rightValue": "document.completed"
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "1a8fe9fb-af53-4f40-9d3a-2ab31d837165",
+      "name": "Lookup GHL Contact by Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "onError": "continueRegularOutput",
+      "position": [
+        1120,
+        192
+      ],
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/contacts/search/duplicate",
+        "options": {},
+        "sendQuery": true,
+        "sendHeaders": true,
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "locationId",
+              "value": "={{ $('Workflow Configuration').first().json.ghlLocationId }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.signer_email }}"
+            }
+          ]
+        },
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "typeVersion": 4.5
+    },
+    {
+      "id": "9f874a0c-24f9-4653-8266-1c4bc373beaa",
+      "name": "Check Contact Found",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1344,
+        192
+      ],
+      "parameters": {
+        "options": {},
+        "conditions": {
+          "options": {
+            "version": 1,
+            "leftValue": "",
+            "caseSensitive": false,
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "13d54e61-0f47-44d1-adc0-17d9f364e273",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "leftValue": "={{ !!($json.contact && $json.contact.email && $json.contact.email.toLowerCase() === $('Extract Document Data').first().json.signer_email.toLowerCase()) }}",
+              "rightValue": ""
+            }
+          ]
+        }
+      },
+      "typeVersion": 2.2
+    },
+    {
+      "id": "1e8c82a1-9ee1-4a82-8589-e82c4bf03d31",
+      "name": "Add Deal Won Tags in GHL",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1568,
+        192
+      ],
+      "parameters": {
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Lookup GHL Contact by Email').first().json.contact.id }}/tags",
+        "method": "POST",
+        "options": {},
+        "jsonBody": "={{ JSON.stringify({ tags: ['signed', 'pandadoc-completed', 'deal-won'] }) }}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "typeVersion": 4.5
+    },
+    {
+      "id": "6304b378-64f9-4866-bd93-c088a5059a6d",
+      "name": "Update GHL Contact Custom Fields",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        1792,
+        192
+      ],
+      "parameters": {
+        "url": "=https://services.leadconnectorhq.com/contacts/{{ $('Lookup GHL Contact by Email').first().json.contact.id }}",
+        "method": "PUT",
+        "options": {},
+        "jsonBody": "={{ JSON.stringify({ customFields: [ { key: 'pandadoc_document_id', field_value: $('Extract Document Data').first().json.document_id }, { key: 'pandadoc_signed_at', field_value: $('Extract Document Data').first().json.signed_at }, { key: 'pandadoc_deal_value', field_value: $('Extract Document Data').first().json.deal_value } ] }) }}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "typeVersion": 4.5
+    },
+    {
+      "id": "a85b79f1-74d7-430d-9579-5cef15ec74f6",
+      "name": "Move Deal to Closed Won in GHL",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2016,
+        192
+      ],
+      "parameters": {
+        "url": "https://services.leadconnectorhq.com/opportunities/upsert",
+        "method": "POST",
+        "options": {},
+        "jsonBody": "={{ JSON.stringify({ pipelineId: $('Workflow Configuration').first().json.ghlPipelineId, locationId: $('Workflow Configuration').first().json.ghlLocationId, contactId: $('Lookup GHL Contact by Email').first().json.contact.id, name: $('Extract Document Data').first().json.document_name, status: 'won', pipelineStageId: $('Workflow Configuration').first().json.ghlStageIdWon, monetaryValue: $('Extract Document Data').first().json.deal_value_number }) }}",
+        "sendBody": true,
+        "sendHeaders": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Version",
+              "value": "2021-07-28"
+            }
+          ]
+        }
+      },
+      "typeVersion": 4.5
+    },
+    {
+      "id": "5716206d-2639-4ac3-bf70-8b8427ce00b0",
+      "name": "Send Slack Deal Won Notification",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        2240,
+        192
+      ],
+      "parameters": {
+        "text": "=\ud83c\udf89 *Deal won: document signed!*\n\n*{{ $('Extract Document Data').first().json.signer_name }}*{{ $('Extract Document Data').first().json.client_company ? ' (' + $('Extract Document Data').first().json.client_company + ')' : '' }} just signed *{{ $('Extract Document Data').first().json.document_name }}*\n\ud83d\udcb0 Deal value: {{ $('Extract Document Data').first().json.deal_value }}\n\ud83d\udcc5 Signed: {{ $('Extract Document Data').first().json.signed_at }}\n\n*GHL updated:* stage set to Closed Won, tags added: signed, deal-won, pandadoc-completed\n<https://app.gohighlevel.com/v2/location/{{ $('Workflow Configuration').first().json.ghlLocationId }}/contacts/detail/{{ $('Lookup GHL Contact by Email').first().json.contact.id }}|Open contact in GHL>\n\n_Automated by n8n_",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.slackChannelId }}"
+        },
+        "otherOptions": {
+          "unfurl_links": false
+        }
+      },
+      "typeVersion": 2.7
+    },
+    {
+      "id": "d2112d50-9f9c-4264-9b1f-3fc562a26add",
+      "name": "Slack - Contact Not Found Warning",
+      "type": "n8n-nodes-base.slack",
+      "position": [
+        1568,
+        384
+      ],
+      "parameters": {
+        "text": "=\u26a0\ufe0f *PandaDoc signed, no GHL contact found*\n\nDocument *{{ $('Extract Document Data').first().json.document_name }}* was signed by *{{ $('Extract Document Data').first().json.signer_name }}* ({{ $('Extract Document Data').first().json.signer_email || 'no email in payload' }}) but no matching contact was found in GoHighLevel.\n\nPlease create the contact manually and move the deal to Closed Won.",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Workflow Configuration').first().json.slackChannelId }}"
+        },
+        "otherOptions": {
+          "unfurl_links": false
+        }
+      },
+      "typeVersion": 2.7
+    }
+  ],
+  "active": false,
+  "settings": {
+    "binaryMode": "separate",
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Check Contact Found": {
+      "main": [
+        [
+          {
+            "node": "Add Deal Won Tags in GHL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack - Contact Not Found Warning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to PandaDoc": {
+      "main": [
+        [
+          {
+            "node": "Workflow Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Document Data": {
+      "main": [
+        [
+          {
+            "node": "Check Document Completed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Workflow Configuration": {
+      "main": [
+        [
+          {
+            "node": "Extract Document Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Deal Won Tags in GHL": {
+      "main": [
+        [
+          {
+            "node": "Update GHL Contact Custom Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Document Completed": {
+      "main": [
+        [
+          {
+            "node": "Lookup GHL Contact by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Receive PandaDoc Webhook": {
+      "main": [
+        [
+          {
+            "node": "Respond to PandaDoc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lookup GHL Contact by Email": {
+      "main": [
+        [
+          {
+            "node": "Check Contact Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move Deal to Closed Won in GHL": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Deal Won Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update GHL Contact Custom Fields": {
+      "main": [
+        [
+          {
+            "node": "Move Deal to Closed Won in GHL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

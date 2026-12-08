@@ -33,6 +33,17 @@ Each folder holds one workflow: an importable `workflow.json`, a README with set
 | Chase unsigned PandaDoc documents | Find sent or viewed unsigned documents, draft a reminder with Gemini, and send it through PandaDoc only after Slack approval. | PandaDoc, Gemini, Google Sheets, Slack | [`pandadoc-unsigned-document-reminders-gemini-slack`](./pandadoc-unsigned-document-reminders-gemini-slack/) |
 | Score Zendesk customer effort | Score ticket effort from comment and audit history, write the score back to Zendesk, log it, and alert Slack. | Zendesk, Gemini, Google Sheets, Slack | [`zendesk-customer-effort-score-gemini-slack`](./zendesk-customer-effort-score-gemini-slack/) |
 
+### Earlier Creator submissions — Implement changes
+
+| Workflow | What it does | Apps | Folder |
+| --- | --- | --- | --- |
+| Update GoHighLevel deals and send deal-won alerts with PandaDoc and Slack (submitted 20 Oct 2026) | When a PandaDoc document is signed, find the signer in GoHighLevel, tag the contact, store the PandaDoc details, mark the deal won, and post a Slack deal-won alert (or a warning if no contact matches). | PandaDoc, GoHighLevel, Slack | [`ghl-pandadoc-deal-won-slack`](./ghl-pandadoc-deal-won-slack/) |
+| Generate Instagram auto-DM comment captions with Google Gemini and Sheets (submitted 2 Jul 2026) | Write "comment-to-DM" Instagram captions with a Gemini AI Agent and save each one to Google Sheets, logging errors to a second tab. | Gemini, Google Sheets | [`instagram-auto-dm-captions-gemini-sheets`](./instagram-auto-dm-captions-gemini-sheets/) |
+| YouTube Shorts Automation with Kie AI (submitted 9 Mar 2026) | On a schedule, generate a vertical video with Kie AI (Kling), poll until it is ready, and upload it to YouTube as a Short. | Kie AI, YouTube | [`youtube-shorts-kie-ai`](./youtube-shorts-kie-ai/) |
+| AI Drink Image Generator - Save to Google Drive (submitted 9 Mar 2026) | Generate a drink product image from a prompt with Kie AI (4o Image) and save it to Google Drive. | Kie AI, Google Drive | [`ai-drink-image-generator-kie-ai-google-drive`](./ai-drink-image-generator-kie-ai-google-drive/) |
+
+"Implement changes" means the template was submitted to the n8n Creator portal and the reviewer asked for changes.
+
 Status dates are taken from the project notes in each folder README. “Under review” means the template was submitted to the n8n Creator portal and had not been published or rejected in those notes.
 
 ## How to import a workflow

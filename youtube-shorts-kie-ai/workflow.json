@@ -1,0 +1,360 @@
+{
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "name": "YouTube Shorts Automation with Kie AI",
+  "nodes": [
+    {
+      "id": "112f8ba7-147f-41c3-a9d6-45700463475f",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [-2336, 288],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours"
+            }
+          ]
+        }
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "fd1ef58f-faed-4738-8142-85c4bdaddb33",
+      "name": "Kie AI - Submit Job",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [-2144, 288],
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "method": "POST",
+        "options": {},
+        "jsonBody": "{\n  \"model\": \"kling-2.6/text-to-video\",\n  \"callBackUrl\": \"\",\n  \"input\": {\n    \"prompt\": \"Slow motion cinematic shot of crispy golden fried chicken from McDonald's falling gracefully onto a clean white plate, oil droplets sparkling in the air, steam rising, food photography lighting, ultra HD 4K, close-up macro lens, vertical 9:16 format\",\n     \"sound\": false,\n    \"aspect_ratio\": \"9:16\",\n    \"duration\": \"5\"\n  }\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "Kie AI account"
+        }
+      },
+      "typeVersion": 4.1
+    },
+    {
+      "id": "c0cad48a-b3d9-4e45-834f-92f87a427d93",
+      "name": "Save Task ID",
+      "type": "n8n-nodes-base.set",
+      "position": [-1952, 288],
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.data.taskId ?? $json.data.task_id ?? $json.taskId ?? '' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "771459fe-5e63-4631-b7c2-9db2ba85277e",
+      "name": "Wait 60s",
+      "type": "n8n-nodes-base.wait",
+      "position": [-1728, 288],
+      "webhookId": "wait-simple-001",
+      "parameters": {
+        "amount": 60
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "ee00bcc2-6225-49e6-a009-6d79a007353e",
+      "name": "Kie AI - Check Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [-1520, 288],
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "options": {},
+        "sendQuery": true,
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.taskId }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "",
+          "name": "Kie AI account"
+        }
+      },
+      "typeVersion": 4.1
+    },
+    {
+      "id": "752c29ee-e309-4341-a7d1-bdfcb8b7db73",
+      "name": "Video Ready?",
+      "type": "n8n-nodes-base.if",
+      "position": [-1328, 288],
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.data.state }}",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "c21b8410-0d52-4e5c-809c-100c644832cb",
+      "name": "Wait 30s Retry",
+      "type": "n8n-nodes-base.wait",
+      "position": [-1328, 528],
+      "webhookId": "wait-simple-002",
+      "parameters": {
+        "amount": 30
+      },
+      "typeVersion": 1.1
+    },
+    {
+      "id": "a9121dd8-689d-4064-a6f2-67410aa2f84c",
+      "name": "Download Video",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [-1120, 272],
+      "parameters": {
+        "url": "={{ JSON.parse($json.data.resultJson).resultUrls[0] }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "typeVersion": 4.1
+    },
+    {
+      "id": "b4866bfb-667d-4d9b-ac21-d6ad638f4476",
+      "name": "Upload to YouTube",
+      "type": "n8n-nodes-base.youTube",
+      "position": [-528, 272],
+      "parameters": {
+        "title": "McD Food Drop #Shorts",
+        "options": {
+          "privacyStatus": "public"
+        },
+        "resource": "video",
+        "operation": "upload",
+        "categoryId": "22",
+        "regionCode": "ID"
+      },
+      "credentials": {
+        "youTubeOAuth2Api": {
+          "id": "",
+          "name": "YouTube account"
+        }
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "4a5ec8b6-33e0-496b-8497-c6d998df21b6",
+      "name": "Add Caption",
+      "type": "n8n-nodes-base.code",
+      "position": [-896, 272],
+      "parameters": {
+        "jsCode": "const captions = [\n  \"This McDonald's chicken just made the most satisfying landing 🍗 pure ASMR for your eyes.\\n\\n#McD #FoodSatisfying #Shorts\",\n  \"Slow motion food drop hits different when it's McD chicken 😩 can't look away.\\n\\n#McDonald #FoodPorn #Shorts\",\n  \"That crispy golden chicken falling onto the plate is everything 🔥 pure perfection.\\n\\n#McD #Satisfying #Shorts\",\n  \"Nobody: me watching McDonald's chicken drop in slow mo for the 10th time 😭 send help.\\n\\n#FastFood #McDonalds #Shorts\",\n  \"The way this chicken lands is just too satisfying to ignore 😤 instant hunger activated.\\n\\n#McD #FoodDrop #Shorts\",\n  \"Slow motion McDonald's food drop is the content we all needed today 🍗 you're welcome.\\n\\n#McDonalds #FoodArt #Shorts\",\n  \"If food could be art, this McD chicken drop is a masterpiece 😍 absolutely cinematic.\\n\\n#McD #CinematicFood #Shorts\",\n  \"This satisfying drop just made me hungry at 2am and I'm not even mad 😂🍗\\n\\n#McDonalds #LateNight #Shorts\"\n];\n\nconst randomCaption = captions[Math.floor(Math.random() * captions.length)];\n\n// Pass binary data through + add caption\nconst item = $input.item;\nitem.json.caption = randomCaption;\n\nreturn [item];"
+      },
+      "typeVersion": 2
+    },
+    {
+      "id": "55bffa62-20d2-4a4e-9f97-ec8d5c369451",
+      "name": "📋 MASTER NOTE",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-2992, -96],
+      "parameters": {
+        "color": 7,
+        "width": 516,
+        "height": 916,
+        "content": "# 🎬 YouTube Shorts Automation with Kie AI\n\nAutomatically generate cinematic slow-motion videos using **Kie AI (Kling model)** and publish them directly to **YouTube Shorts** on a schedule, no manual work needed.\n\n## Who's it for?\nContent creators, food bloggers, social media managers, and agencies who want a fully automated pipeline to consistently publish short-form video content without touching video editing tools.\n\n\n## How to set up\n1. Add **Kie AI** credentials → HTTP Bearer Auth → paste API key from kie.ai\n2. Add **YouTube** credentials → Google OAuth2 → connect your channel\n3. Enable **YouTube Data API v3** in Google Cloud Console\n4. Edit `prompt` in node **Kie AI - Submit Job**\n5. Edit `captions[]` array in node **Add Caption**\n6. Update **Title** in node **Upload to YouTube**\n7. Set your schedule in **Schedule Trigger**\n8. Activate & let it run 🚀\n\n---\n\n## Customization Tips\n- **Prompt** → change to any video concept: food, nature, product, lifestyle\n- **Captions** → add as many as you want, picked randomly each run\n- **Schedule** → hourly, daily, weekly — your choice\n- **Wait time** → increase to 120s or 180s if video render is slow\n\n## Support Me\n\n**Wayan Phantom**\nhttps://n8n.io/creators/wayphantomme"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "aeac735b-2fa2-4c76-a8aa-5530aeb06e3c",
+      "name": "Section 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-2352, 16],
+      "parameters": {
+        "color": 3,
+        "width": 540,
+        "height": 192,
+        "content": "## 1. Generate Video\nSends a text prompt to Kie AI to generate a 9:16 video.\n\n**Edit the prompt** inside the JSON body of the Kie AI - Submit Job node to match your video concept.\n\nModel: kling-2.6/text-to-video — Ratio: 9:16 — Duration: 5s"
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "50d6e2a5-5d6a-4aaf-bf84-698143580dd5",
+      "name": "Section 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-1728, 16],
+      "parameters": {
+        "color": 5,
+        "width": 492,
+        "height": 192,
+        "content": "## 2. Polling Loop\nAfter submitting, the workflow waits 60s then checks if the video is ready via data.state.\n\nIf state is not success yet, it retries every 30s until done.\n\nIncrease the Wait 60s node to 120 or 180 if render is slow."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "57ffd627-8c32-47f5-bc78-54011cc36811",
+      "name": "Section 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-1024, 16],
+      "parameters": {
+        "width": 340,
+        "height": 198,
+        "content": "## 3. Caption\nA random caption is picked from the captions[] array inside the Add Caption node and injected into the video item.\n\n**Edit the array** to add your own caption variations. One is selected randomly each run."
+      },
+      "typeVersion": 1
+    },
+    {
+      "id": "00fe9316-8c66-47b2-9d85-1c92d62d5557",
+      "name": "Section 4",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [-640, 16],
+      "parameters": {
+        "color": 3,
+        "width": 292,
+        "height": 204,
+        "content": "## 4. Upload to YouTube\nPublishes the video as a public YouTube Short.\n\nChange Title, Description, and Privacy in the Upload to YouTube node as needed."
+      },
+      "typeVersion": 1
+    }
+  ],
+  "active": false,
+  "settings": {
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "executionOrder": "v1"
+  },
+  "connections": {
+    "Wait 60s": {
+      "main": [
+        [
+          {
+            "node": "Kie AI - Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Caption": {
+      "main": [
+        [
+          {
+            "node": "Upload to YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Task ID": {
+      "main": [
+        [
+          {
+            "node": "Wait 60s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30s Retry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Video": {
+      "main": [
+        [
+          {
+            "node": "Add Caption",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s Retry": {
+      "main": [
+        [
+          {
+            "node": "Kie AI - Check Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Kie AI - Submit Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kie AI - Submit Job": {
+      "main": [
+        [
+          {
+            "node": "Save Task ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Kie AI - Check Status": {
+      "main": [
+        [
+          {
+            "node": "Video Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
